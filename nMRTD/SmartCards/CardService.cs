@@ -32,6 +32,54 @@ public abstract class CardService : IDisposable
 
     public abstract byte[] GetAtr();
 
+    /// <summary>
+    /// Returns the historical bytes of the card: those of the ATR (ISO/IEC 7816-3), or of the ATS (ISO/IEC 14443-4).
+    /// They can be interpreted with <see cref="AtrInfo.FromHistoricalBytes"/> (SCUBA 0.1.1, 201d547).
+    /// </summary>
+    /// <remarks>
+    /// The default implementation parses <see cref="GetAtr"/> and returns its historical bytes, or
+    /// <see langword="null"/> if it is not a well-formed ATR. Implementations that know better override this, for
+    /// instance to return <see langword="null"/> for an ISO/IEC 14443 Type B card, whose pseudo-ATR carries ATQB fields
+    /// instead of historical bytes. An implementation that wraps another <see cref="CardService"/> must override this
+    /// and delegate to it.
+    /// </remarks>
+    /// <returns>the historical bytes, possibly empty, or <see langword="null"/> if not available as such</returns>
+    /// <exception cref="CardServiceException">if the card operation failed</exception>
+    public virtual byte[]? GetHistoricalBytes()
+    {
+        try
+        {
+            return Atr.Parse(GetAtr())?.GetHistoricalBytes();
+        }
+        catch (IOException)
+        {
+            // Not a well-formed ATR: no historical bytes.
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Returns the identifier the card sent during ISO/IEC 14443-3 anticollision: the UID of a Type A card (4, 7 or 10
+    /// bytes) or the PUPI of a Type B card (4 bytes). Many cards, including most eMRTDs, use a random identifier per
+    /// session, so it doesn't identify the card (SCUBA 0.1.1, 201d547).
+    /// </summary>
+    /// <remarks>
+    /// The default implementation returns <see langword="null"/>. An implementation that wraps another
+    /// <see cref="CardService"/> must override this and delegate to it.
+    /// </remarks>
+    /// <returns>the UID or PUPI, or <see langword="null"/> if the card isn't contactless or the identifier isn't known</returns>
+    /// <exception cref="CardServiceException">if the card operation failed</exception>
+    public virtual byte[]? GetUid() => null;
+
+    /// <summary>Returns the ISO/IEC 14443 type of the current activation of the card (SCUBA 0.1.1, 201d547).</summary>
+    /// <remarks>
+    /// The default implementation returns <see langword="null"/>. An implementation that wraps another
+    /// <see cref="CardService"/> must override this and delegate to it.
+    /// </remarks>
+    /// <returns>the type, or <see langword="null"/> if the card isn't contactless or the type isn't known</returns>
+    /// <exception cref="CardServiceException">if the card operation failed</exception>
+    public virtual Iso14443Type? GetIso14443Type() => null;
+
     public abstract bool IsConnectionLost(Exception exception);
 
     public abstract void Close();

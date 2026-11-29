@@ -493,6 +493,18 @@ public class PassportService : AbstractMRTDCardService
     /// <exception cref="CardServiceException">on error</exception>
     public override byte[] GetAtr() => _service.GetAtr();
 
+    /// <inheritdoc />
+    /// <remarks>Delegates to the wrapped card service (SCUBA 0.1.1, 201d547).</remarks>
+    public override byte[]? GetHistoricalBytes() => _service.GetHistoricalBytes();
+
+    /// <inheritdoc />
+    /// <remarks>Delegates to the wrapped card service (SCUBA 0.1.1, 201d547).</remarks>
+    public override byte[]? GetUid() => _service.GetUid();
+
+    /// <inheritdoc />
+    /// <remarks>Delegates to the wrapped card service (SCUBA 0.1.1, 201d547).</remarks>
+    public override Iso14443Type? GetIso14443Type() => _service.GetIso14443Type();
+
     /// <summary>Determines whether an exception indicates a tag is lost event.</summary>
     /// <param name="exception">an exception</param>
     /// <returns>whether the exception indicates a tag is lost event</returns>

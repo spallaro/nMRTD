@@ -67,7 +67,7 @@ public sealed class AtrInfo : IEquatable<AtrInfo>
     /// </summary>
     /// <remarks>
     /// The historical bytes of a Type B pseudo-ATR are ATQB fields, not data objects, even if they happen to start with
-    /// <c>00</c> or <c>80</c>; see <c>CardService.GetHistoricalBytes</c>.
+    /// <c>00</c> or <c>80</c>; see <see cref="CardService.GetHistoricalBytes"/>.
     /// </remarks>
     /// <param name="historicalBytes">the historical bytes</param>
     /// <returns>the data objects found, none if <paramref name="historicalBytes"/> is <see langword="null"/> or empty</returns>

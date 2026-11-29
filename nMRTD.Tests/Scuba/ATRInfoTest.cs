@@ -79,7 +79,7 @@ public class ATRInfoTest
         Assert.Equal([0x43], info.GetTags());
     }
 
-    /// <summary>Why <c>CardService.GetHistoricalBytes</c> returns null for Type B: these ATQB fields parse as category 00.</summary>
+    /// <summary>Why <see cref="CardService.GetHistoricalBytes"/> returns null for Type B: these ATQB fields parse as category 00.</summary>
     [Fact]
     public void historicalBytes_typeB_madeUpDataObjects()
     {
