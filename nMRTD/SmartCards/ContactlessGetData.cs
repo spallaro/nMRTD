@@ -111,7 +111,8 @@ internal sealed class ContactlessGetData(Func<byte[]> getAtr, Func<byte[], byte[
     /// (PC/SC Part 3, table 3-5). Some readers put other data there, of another length: the REINER SCT cyberJack RFID
     /// basis gives 15 bytes of compact-TLV data objects for the Italian identity card and passport, with the card
     /// capabilities of the passport. So nMRTD reports none for Type B only if there are 8 bytes, unlike SCUBA 0.1.1,
-    /// which reports none for every Type B card.
+    /// which reports none for every Type B card. Reported upstream as JMRTD bug #94
+    /// (https://sourceforge.net/p/jmrtd/bugs/94/).
     /// </summary>
     /// <param name="type">the ISO/IEC 14443 type, or <see langword="null"/> if not known</param>
     /// <param name="historicalBytes">the historical bytes of the ATR</param>

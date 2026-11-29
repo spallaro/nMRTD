@@ -28,6 +28,7 @@ This brings in the additions of SCUBA 0.1.1 (no fixes: JMRTD does not use them y
   of ATQB fields.** SCUBA reports none for every Type B card, but the REINER SCT cyberJack RFID
   basis puts 15 bytes of data objects in the pseudo-ATR of the Italian identity card and passport
   (both Type B), with the passport's card capabilities (command chaining and extended length).
+  Reported upstream as [JMRTD bug #94](https://sourceforge.net/p/jmrtd/bugs/94/).
 - `Iso7816` gets the constants these use: the tags `43`, `47`, `4F` and `7F66`, EF.DIR and
   EF.ATR/INFO, GET DATA and the status word `6A81`.
 
