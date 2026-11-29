@@ -23,6 +23,9 @@ public sealed class ReadReport
     /// <summary>The card's answer to reset, in hexadecimal, if available.</summary>
     public string? Atr { get; set; }
 
+    /// <summary>What the ATR and the reader say about the card.</summary>
+    public CardInfo Card { get; } = new();
+
     /// <summary>What kind of document it is (DG1) and its LDS version (EF.COM).</summary>
     public DocumentInfo Document { get; } = new();
 
@@ -214,6 +217,43 @@ public sealed class EnvironmentInfo
             .GetCustomAttribute<System.Reflection.AssemblyInformationalVersionAttribute>(typeof(PassportService).Assembly)?.InformationalVersion;
         return version?.Split('+')[0];
     }
+}
+
+/// <summary>
+/// What the ATR and the PC/SC reader say about the card: whether it is contactless, its ISO/IEC 14443 type and UID,
+/// and the data objects of the historical bytes of its ATR (ISO/IEC 7816-4). Unknown values are <c>null</c>.
+/// </summary>
+public sealed class CardInfo
+{
+    /// <summary>Whether the ATR is a PC/SC pseudo-ATR for a contactless card.</summary>
+    public bool? Contactless { get; set; }
+
+    /// <summary>"A" or "B" (ISO/IEC 14443), as the reader reports it.</summary>
+    public string? ContactlessType { get; set; }
+
+    /// <summary>The UID (Type A) or PUPI (Type B) in hexadecimal. Most documents choose a random one per session.</summary>
+    public string? Uid { get; set; }
+
+    /// <summary>The historical bytes of the ATR, in hexadecimal.</summary>
+    public string? HistoricalBytes { get; set; }
+
+    /// <summary>The tags of the data objects in the historical bytes, for example "43 46 41 48".</summary>
+    public string? DataObjects { get; set; }
+
+    /// <summary>The card capabilities data object (<c>47</c>), if the historical bytes have one.</summary>
+    public CardCapabilitiesInfo? CardCapabilities { get; set; }
+}
+
+/// <summary>What the card capabilities data object says about commands (ISO/IEC 7816-4, third software function table).</summary>
+public sealed class CardCapabilitiesInfo
+{
+    public bool CommandChaining { get; set; }
+
+    public bool ExtendedLength { get; set; }
+
+    public bool ExtendedLengthInfo { get; set; }
+
+    public int LogicalChannels { get; set; }
 }
 
 /// <summary>What kind of document it is: nothing here identifies the holder or the document.</summary>

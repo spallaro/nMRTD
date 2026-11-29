@@ -148,7 +148,20 @@ internal sealed class SimulatedChip : CardService
 
     public override void Open() => _isOpen = true;
     public override bool IsOpen => _isOpen;
-    public override byte[] GetAtr() => [0x3B, 0x80, 0x80, 0x01, 0x01];
+    public override byte[] GetAtr() => (byte[])Atr.Clone();
+
+    /// <summary>The ATR: by default a contactless pseudo-ATR without historical bytes.</summary>
+    public byte[] Atr { get; set; } = [0x3B, 0x80, 0x80, 0x01, 0x01];
+
+    /// <summary>The UID or PUPI the reader reports, or null.</summary>
+    public byte[]? Uid { get; set; }
+
+    /// <summary>The ISO/IEC 14443 type the reader reports, or null.</summary>
+    public Iso14443Type? ContactlessType { get; set; }
+
+    public override byte[]? GetUid() => (byte[]?)Uid?.Clone();
+
+    public override Iso14443Type? GetIso14443Type() => ContactlessType;
     public override bool IsConnectionLost(Exception e) => false;
     public override void Close() => _isOpen = false;
 

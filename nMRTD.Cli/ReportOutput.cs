@@ -58,6 +58,7 @@ public static class ReportOutput
                 ["reader"] = report.Environment.Reader,
             },
             ["atr"] = report.Atr,
+            ["card"] = Card(report.Card, options),
             // The kind of document only: kept with --share.
             ["document"] = new JsonObject
             {
@@ -135,6 +136,30 @@ public static class ReportOutput
         tree["exitCode"] = report.ExitCode();
         tree["error"] = report.Error;
         return tree;
+    }
+
+    /// <summary>
+    /// What the ATR and the reader say about the card. The UID is left out with <c>--share</c>: most documents choose
+    /// a random one per session, but some do not, and then it identifies the document.
+    /// </summary>
+    private static JsonObject Card(CardInfo card, OutputOptions options)
+    {
+        CardCapabilitiesInfo? capabilities = card.CardCapabilities;
+        return new JsonObject
+        {
+            ["contactless"] = card.Contactless,
+            ["contactlessType"] = card.ContactlessType,
+            ["uid"] = options.Share ? null : card.Uid,
+            ["historicalBytes"] = card.HistoricalBytes,
+            ["dataObjects"] = card.DataObjects,
+            ["cardCapabilities"] = capabilities == null ? null : new JsonObject
+            {
+                ["commandChaining"] = capabilities.CommandChaining,
+                ["extendedLength"] = capabilities.ExtendedLength,
+                ["extendedLengthInfo"] = capabilities.ExtendedLengthInfo,
+                ["logicalChannels"] = capabilities.LogicalChannels,
+            },
+        };
     }
 
     /// <summary>A copy of a node (a node can have only one parent); JsonNode.DeepClone needs .NET 8.</summary>
@@ -404,7 +429,7 @@ public static class ReportOutput
     private static readonly Dictionary<string, string> Acronyms = new(StringComparer.Ordinal)
     {
         ["atr"] = "ATR", ["pace"] = "PACE", ["csca"] = "CSCA", ["sod"] = "SOD", ["dg"] = "DG", ["mrz"] = "MRZ",
-        ["id"] = "ID", ["oid"] = "OID", ["mime"] = "MIME", ["nmrtd"] = "nMRTD", ["lds"] = "LDS",
+        ["id"] = "ID", ["oid"] = "OID", ["uid"] = "UID", ["mime"] = "MIME", ["nmrtd"] = "nMRTD", ["lds"] = "LDS",
     };
 
     /// <summary>"accessProtocol" -> "Access protocol"; acronyms are written as in the table ("nMRTD version").</summary>

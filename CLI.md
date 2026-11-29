@@ -115,7 +115,8 @@ Without `--output-json` or `--output-xml` the result is human readable text.
 
 ### 1. Access control: PACE or BAC
 
-The tool reads the card's ATR, then EF.CardAccess. If it has a `PACEInfo`, the tool performs **PACE**
+The tool reads the card's ATR and what it says about the card (see `card` under [Fields](#fields)),
+then EF.CardAccess. If it has a `PACEInfo`, the tool performs **PACE**
 with the access key given (CAN or MRZ):
 
 - standardized domain parameters (parameter id 0 to 31) are used directly;
@@ -299,6 +300,8 @@ Environment:
   Operating system: Microsoft Windows 10.0.26200 (X64)
   Reader: REINER SCT cyberJack RFID basis 0
 ATR: 3B80800101
+Card:
+  Contactless: true
 Document:
   Document code: P
   Issuing state: UTO
@@ -367,6 +370,14 @@ The same document:
     "reader": "REINER SCT cyberJack RFID basis 0"
   },
   "atr": "3B80800101",
+  "card": {
+    "contactless": true,
+    "contactlessType": null,
+    "uid": null,
+    "historicalBytes": null,
+    "dataObjects": null,
+    "cardCapabilities": null
+  },
   "document": {
     "documentCode": "P",
     "issuingState": "UTO",
@@ -437,6 +448,9 @@ out:
     ...
   </environment>
   <atr>3B80800101</atr>
+  <card>
+    <contactless>true</contactless>
+  </card>
   ...
   <accessProtocol>PACE</accessProtocol>
   <paceProtocol>0.4.0.127.0.7.2.2.4.2.2</paceProtocol>
@@ -464,6 +478,12 @@ out:
 | `environment.operatingSystem` | The operating system and the processor architecture |
 | `environment.reader` | The PC/SC reader used |
 | `atr` | The card's Answer To Reset in hexadecimal, or `null` if it could not be read |
+| `card.contactless` | Whether the ATR is the pseudo-ATR a PC/SC reader builds for a contactless card |
+| `card.contactlessType` | `"A"` or `"B"` (ISO/IEC 14443), as the reader reports it through PC/SC GET DATA; `null` if it does not |
+| `card.uid` | The UID (Type A) or PUPI (Type B) the reader reports, in hexadecimal. Most documents choose a random one per session. Left out with `--share` |
+| `card.historicalBytes` | The historical bytes of the ATR, in hexadecimal |
+| `card.dataObjects` | The tags of the ISO/IEC 7816-4 data objects in the historical bytes, for example `"49 43 46 47"` |
+| `card.cardCapabilities` | From the card capabilities data object (`47`), if present: `commandChaining`, `extendedLength` (extended Lc and Le fields), `extendedLengthInfo` (maximum APDU lengths in EF.ATR/INFO) and `logicalChannels` |
 | `document.documentCode`, `.issuingState` | The kind of document and the issuing state, from the MRZ (DG1) |
 | `document.ldsVersion`, `.unicodeVersion` | The LDS and Unicode versions, from EF.COM (read by Chip Authentication, or on its own when the document has none) |
 | `accessProtocol` | `"PACE"`, `"BAC"`, or `null` if no access protocol succeeded |
@@ -552,7 +572,7 @@ image), which a program can parse itself or check against EF.SOD.
 
 `--share` leaves out everything that identifies the holder or the document, and keeps what is useful
 to understand how the document and the tool behaved: the environment (nMRTD version, operating system,
-reader), the ATR, the kind of document (`document`: document code, issuing state, LDS version), the
+reader), the ATR and what it says about the card (without the UID), the kind of document (`document`: document code, issuing state, LDS version), the
 protocols, algorithms and key sizes, which data groups are present with their lengths and hash checks,
 the outcome of every check, the failed checks and the exit code. That is all a row of the README's
 *Tested documents* table needs: run the tool once with the CAN (PACE) and once with the MRZ access key

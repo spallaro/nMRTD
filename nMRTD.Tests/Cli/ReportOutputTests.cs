@@ -102,6 +102,63 @@ public class ReportOutputTests
         }
     }
 
+    /// <summary>
+    /// What the ATR and the reader say about the card, with the ATR of the Italian passport read with nMRTD.Cli: a
+    /// Type B card whose historical bytes carry the card capabilities. The UID is left out with --share.
+    /// </summary>
+    [Fact]
+    public void CardInformationFromTheAtrAndTheReader()
+    {
+        SimulatedChip chip = new SimulatedDocument().Build();
+        chip.Atr = Convert.FromHexString("3B8F80018091E1319865B0850300EF739441C08D");
+        chip.ContactlessType = nMRTD.SmartCards.Iso14443Type.B;
+        chip.Uid = Convert.FromHexString("08B148D0");
+        ReadReport report = DocumentReaderTests.Run(chip, Mrz).Report;
+
+        using var json = JsonDocument.Parse(Write(report, OutputFormat.Json, new OutputOptions()));
+        JsonElement card = json.RootElement.GetProperty("card");
+        Assert.True(card.GetProperty("contactless").GetBoolean());
+        Assert.Equal("B", card.GetProperty("contactlessType").GetString());
+        Assert.Equal("08B148D0", card.GetProperty("uid").GetString());
+        Assert.Equal("8091E1319865B0850300EF739441C0", card.GetProperty("historicalBytes").GetString());
+        Assert.Equal("49 43 46 47", card.GetProperty("dataObjects").GetString());
+        JsonElement capabilities = card.GetProperty("cardCapabilities");
+        Assert.True(capabilities.GetProperty("commandChaining").GetBoolean());
+        Assert.True(capabilities.GetProperty("extendedLength").GetBoolean());
+        Assert.False(capabilities.GetProperty("extendedLengthInfo").GetBoolean());
+        Assert.Equal(1, capabilities.GetProperty("logicalChannels").GetInt32());
+
+        string text = Write(report, OutputFormat.Text, new OutputOptions());
+        Assert.Contains("Card:" + Environment.NewLine + "  Contactless: true" + Environment.NewLine + "  Contactless type: B", text);
+        Assert.Contains("  UID: 08B148D0", text);
+        Assert.Contains("  Card capabilities:" + Environment.NewLine + "    Command chaining: true" + Environment.NewLine + "    Extended length: true", text);
+
+        XElement xmlCard = XDocument.Parse(Write(report, OutputFormat.Xml, new OutputOptions())).Root!.Element("card")!;
+        Assert.Equal("B", xmlCard.Element("contactlessType")!.Value);
+        Assert.Equal("true", xmlCard.Element("cardCapabilities")!.Element("extendedLength")!.Value);
+
+        using var shared = JsonDocument.Parse(Write(report, OutputFormat.Json, new OutputOptions(Share: true)));
+        Assert.Equal(JsonValueKind.Null, shared.RootElement.GetProperty("card").GetProperty("uid").ValueKind);
+        Assert.Equal("B", shared.RootElement.GetProperty("card").GetProperty("contactlessType").GetString());
+        Assert.DoesNotContain("08B148D0", Write(report, OutputFormat.Text, new OutputOptions(Share: true)));
+    }
+
+    /// <summary>The simulated chip's default ATR is a pseudo-ATR without historical bytes: only "Contactless".</summary>
+    [Fact]
+    public void CardWithoutHistoricalBytesShowsOnlyThatItIsContactless()
+    {
+        string text = Render(OutputFormat.Text, new OutputOptions());
+
+        Assert.Contains("Card:" + Environment.NewLine + "  Contactless: true" + Environment.NewLine + "Document:", text);
+    }
+
+    private static string Write(ReadReport report, OutputFormat format, OutputOptions options)
+    {
+        var buffer = new MemoryStream();
+        ReportOutput.Write(report, options, format, buffer);
+        return Encoding.UTF8.GetString(buffer.ToArray());
+    }
+
     [Fact]
     public void ShareLeavesOutWhatIdentifiesTheHolderOrTheDocument()
     {

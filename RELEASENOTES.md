@@ -3,6 +3,17 @@
 nMRTD has its own version numbers, independent of JMRTD's; each release says which JMRTD and SCUBA
 code it is based on.
 
+## Unreleased
+
+Based on JMRTD 0.8.11-SNAPSHOT (`bb62243e`) and SCUBA 0.1.1.
+
+### Added
+
+- **The command-line tool reports what the ATR and the reader say about the card** (`card`): whether
+  it is contactless, its ISO/IEC 14443 type (A or B) and UID, the historical bytes of the ATR, the
+  data objects in them and the card capabilities (command chaining, extended length APDUs, logical
+  channels). `--share` leaves out the UID.
+
 ## 0.9.0-alpha.1 (2026-11-29)
 
 Based on JMRTD 0.8.11-SNAPSHOT (`bb62243e`) and SCUBA 0.1.1.

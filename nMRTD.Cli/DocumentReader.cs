@@ -9,6 +9,7 @@
  * See LICENSE for more information.
  */
 
+using System.Globalization;
 using nMRTD.Lds;
 using nMRTD.Lds.Icao;
 using nMRTD.SmartCards;
@@ -82,14 +83,17 @@ public sealed class DocumentReader
     /// <exception cref="ReadFailure">when access control fails or the card cannot be read; its exit code says why</exception>
     public void Read(AccessCredentials credentials, AccessMode mode, bool skipPassiveAuthentication)
     {
+        byte[]? atr = null;
         try
         {
-            report.Atr = Convert.ToHexString(passportService.GetAtr());
+            atr = passportService.GetAtr();
+            report.Atr = Convert.ToHexString(atr);
         }
         catch (CardServiceException e)
         {
             _out.WriteLine($"Could not read the ATR: {e.Message}");
         }
+        DescribeCard(atr);
 
         Authenticate(credentials, mode);
 
@@ -574,6 +578,53 @@ public sealed class DocumentReader
         _out.WriteLine(check.Status == "revoked"
             ? $"Document Signer certificate is REVOKED: {check.Detail}."
             : $"Revocation: {check.Status} ({check.Detail}).");
+    }
+
+    /// <summary>
+    /// Fills in what the ATR and the reader say about the card: whether it is contactless, its ISO/IEC 14443 type
+    /// and UID (the reader answers PC/SC GET DATA; nothing reaches the chip), and the data objects of the historical
+    /// bytes, such as the card capabilities. Nothing here stops reading.
+    /// </summary>
+    private void DescribeCard(byte[]? atrBytes)
+    {
+        CardInfo card = report.Card;
+        try
+        {
+            card.Contactless = Atr.Parse(atrBytes)?.IsPseudoAtr();
+        }
+        catch (IOException e)
+        {
+            _out.WriteLine($"The ATR is not well-formed: {e.Message}");
+        }
+
+        try
+        {
+            card.ContactlessType = passportService.GetIso14443Type()?.ToString();
+            byte[]? uid = passportService.GetUid();
+            card.Uid = uid == null ? null : Convert.ToHexString(uid);
+            byte[]? historicalBytes = passportService.GetHistoricalBytes();
+            if (historicalBytes is { Length: > 0 })
+            {
+                card.HistoricalBytes = Convert.ToHexString(historicalBytes);
+                AtrInfo info = AtrInfo.FromHistoricalBytes(historicalBytes);
+                int[] tags = info.GetTags();
+                card.DataObjects = tags.Length == 0 ? null : string.Join(" ", tags.Select(tag => tag.ToString("X2", CultureInfo.InvariantCulture)));
+                if (info.GetCardCapabilities() is { } capabilities)
+                {
+                    card.CardCapabilities = new CardCapabilitiesInfo
+                    {
+                        CommandChaining = capabilities.IsCommandChainingSupported(),
+                        ExtendedLength = capabilities.IsExtendedLengthSupported(),
+                        ExtendedLengthInfo = capabilities.IsExtendedLengthInfoInEfAtrInfo(),
+                        LogicalChannels = capabilities.GetMaxLogicalChannels(),
+                    };
+                }
+            }
+        }
+        catch (CardServiceException e)
+        {
+            _out.WriteLine($"Could not read the card information: {e.Message}");
+        }
     }
 
     /// <summary>
