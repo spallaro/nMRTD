@@ -152,10 +152,12 @@ public sealed class PcscCardService : CardService
 
     /// <summary>
     /// The historical bytes of the ATR, or <see langword="null"/> for an ISO/IEC 14443 Type B card (see
-    /// <see cref="GetIso14443Type"/>), whose pseudo-ATR carries ATQB fields instead (SCUBA 0.1.1, 064fcf5).
+    /// <see cref="GetIso14443Type"/>) whose pseudo-ATR carries the 8 bytes of ATQB fields instead (SCUBA 0.1.1,
+    /// 064fcf5). Unlike SCUBA, the historical bytes of a Type B card are returned if they have another length, as
+    /// some readers put data objects there; see <see cref="ContactlessGetData.HistoricalBytesFor"/>.
     /// </summary>
     public override byte[]? GetHistoricalBytes() =>
-        GetIso14443Type() == Iso14443Type.B ? null : base.GetHistoricalBytes();
+        ContactlessGetData.HistoricalBytesFor(GetIso14443Type(), base.GetHistoricalBytes());
 
     /// <summary>
     /// The UID (Type A) or PUPI (Type B) of a contactless card, from the PC/SC Part 3 GET DATA pseudo-APDU

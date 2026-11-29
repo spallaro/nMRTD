@@ -24,6 +24,10 @@ This brings in the additions of SCUBA 0.1.1 (no fixes: JMRTD does not use them y
   DATA pseudo-APDUs, only for contactless cards, once per session and without notifying the APDU
   listeners; `PassportService` delegates them to the card service it wraps. Classes that derive
   from `CardService` get default implementations, so they keep compiling.
+- **Unlike SCUBA 0.1.1, the historical bytes of a Type B card are kept unless they are the 8 bytes
+  of ATQB fields.** SCUBA reports none for every Type B card, but the REINER SCT cyberJack RFID
+  basis puts 15 bytes of data objects in the pseudo-ATR of the Italian identity card and passport
+  (both Type B), with the passport's card capabilities (command chaining and extended length).
 - `Iso7816` gets the constants these use: the tags `43`, `47`, `4F` and `7F66`, EF.DIR and
   EF.ATR/INFO, GET DATA and the status word `6A81`.
 

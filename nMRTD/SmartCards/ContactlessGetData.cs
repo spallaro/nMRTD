@@ -101,6 +101,24 @@ internal sealed class ContactlessGetData(Func<byte[]> getAtr, Func<byte[], byte[
         }
     }
 
+    /// <summary>The length of the historical bytes of a Type B pseudo-ATR built from the ATQB: application data (4),
+    /// protocol info (3), MBLI (1).</summary>
+    internal const int AtqbHistoricalBytesLength = 8;
+
+    /// <summary>
+    /// The historical bytes to report for a card of the given type. For a Type B card, SCUBA reports none: the
+    /// historical bytes of its pseudo-ATR are ATQB fields, which are not data objects. That form has exactly 8 bytes
+    /// (PC/SC Part 3, table 3-5). Some readers put other data there, of another length: the REINER SCT cyberJack RFID
+    /// basis gives 15 bytes of compact-TLV data objects for the Italian identity card and passport, with the card
+    /// capabilities of the passport. So nMRTD reports none for Type B only if there are 8 bytes, unlike SCUBA 0.1.1,
+    /// which reports none for every Type B card.
+    /// </summary>
+    /// <param name="type">the ISO/IEC 14443 type, or <see langword="null"/> if not known</param>
+    /// <param name="historicalBytes">the historical bytes of the ATR</param>
+    /// <returns>the historical bytes, or <see langword="null"/> if they are ATQB fields</returns>
+    internal static byte[]? HistoricalBytesFor(Iso14443Type? type, byte[]? historicalBytes) =>
+        type == Iso14443Type.B && historicalBytes?.Length == AtqbHistoricalBytesLength ? null : historicalBytes;
+
     /// <summary>Whether the ATR has the form of the PC/SC Part 3 pseudo-ATR for contactless cards.</summary>
     private bool IsContactless()
     {
