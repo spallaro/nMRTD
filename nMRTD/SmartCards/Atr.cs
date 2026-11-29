@@ -23,7 +23,7 @@ namespace nMRTD.SmartCards;
 /// convention) or <c>3F</c> (inverse convention), in the decoded form that readers deliver. T0 and each TDi say which
 /// interface bytes follow; T0 also gives the number K of historical bytes. TCK is present unless only T=0 is
 /// indicated. Instances are immutable. The historical bytes can be interpreted with
-/// <c>AtrInfo.FromHistoricalBytes</c>.
+/// <see cref="AtrInfo.FromHistoricalBytes"/>.
 /// </remarks>
 public sealed class Atr : IEquatable<Atr>
 {

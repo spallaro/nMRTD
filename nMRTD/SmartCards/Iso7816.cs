@@ -43,4 +43,26 @@ public static class Iso7816
     public const int SwConditionsNotSatisfied = 0x6985;
     public const int SwCommandNotAllowed = 0x6986;
     public const int SwUnknown = 0x6F00;
+
+    // Interindustry data objects and files that describe the card (SCUBA 0.1.1, 6929330).
+
+    /// <summary>Card service data (one byte), in EF.ATR/INFO, or with compact header <c>31</c> in the historical bytes.</summary>
+    public const int TagCardServiceData = 0x43;
+
+    /// <summary>Card capabilities (one to three software function tables), in EF.ATR/INFO, or with compact header
+    /// <c>71</c> to <c>73</c> in the historical bytes.</summary>
+    public const int TagCardCapabilities = 0x47;
+
+    /// <summary>Application identifier (AID), with compact header <c>FX</c> in the historical bytes.</summary>
+    public const int TagApplicationIdentifier = 0x4F;
+
+    /// <summary>Extended length information: the maximum number of bytes in a command APDU and in a response APDU. In
+    /// EF.ATR/INFO or in the FMD of an application, never in the historical bytes.</summary>
+    public const int TagExtendedLengthInfo = 0x7F66;
+
+    /// <summary>File identifier of EF.DIR, in the MF.</summary>
+    public const short EfDir = 0x2F00;
+
+    /// <summary>File identifier of EF.ATR/INFO, in the MF.</summary>
+    public const short EfAtrInfo = 0x2F01;
 }
