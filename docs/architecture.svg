@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" height="566" viewBox="0 0 680 566" role="img" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+  <title>nMRTD architecture</title>
+  <desc>Layers of nMRTD: applications on top, PassportService, then access control, the LDS data model and cryptography, then card access, and at the bottom PC/SC, the contactless reader and the chip of the document.</desc>
+
+  <rect x="40" y="20" width="600" height="96" rx="12" fill="none" stroke="#378ADD" stroke-width="1.5" stroke-dasharray="6 4"/>
+  <text x="58" y="38" font-size="12" font-weight="600" letter-spacing="1" fill="#378ADD">APPLICATIONS</text>
+  <rect x="60" y="48" width="270" height="52" rx="8" fill="#185FA5"/>
+  <text x="195" y="69" text-anchor="middle" font-size="16" font-weight="600" fill="#FFFFFF">nMRTD.Cli</text>
+  <text x="195" y="88" text-anchor="middle" font-size="12" fill="#FFFFFF" fill-opacity="0.85">command-line tool</text>
+  <rect x="350" y="48" width="270" height="52" rx="8" fill="#185FA5"/>
+  <text x="485" y="69" text-anchor="middle" font-size="16" font-weight="600" fill="#FFFFFF">Your application</text>
+  <text x="485" y="88" text-anchor="middle" font-size="12" fill="#FFFFFF" fill-opacity="0.85">.NET 6/8/10 · Framework 4.6.2/4.7.2</text>
+
+  <g stroke-width="2">
+    <line x1="190" y1="102" x2="190" y2="142" stroke="#185FA5"/><polygon points="185,141 195,141 190,148" fill="#185FA5"/>
+    <line x1="200" y1="148" x2="200" y2="108" stroke="#D85A30"/><polygon points="195,109 205,109 200,102" fill="#D85A30"/>
+    <line x1="480" y1="102" x2="480" y2="142" stroke="#185FA5"/><polygon points="475,141 485,141 480,148" fill="#185FA5"/>
+    <line x1="490" y1="148" x2="490" y2="108" stroke="#D85A30"/><polygon points="485,109 495,109 490,102" fill="#D85A30"/>
+  </g>
+
+  <rect x="40" y="150" width="600" height="56" rx="8" fill="#D85A30"/>
+  <text x="60" y="185" font-size="22" font-weight="600" fill="#FFFFFF">PassportService</text>
+  <text x="620" y="184" text-anchor="end" font-size="14" fill="#FFFFFF">opens the chip · authenticates · reads files</text>
+
+  <g stroke-width="2">
+    <line x1="130" y1="208" x2="130" y2="232" stroke="#185FA5"/><polygon points="125,231 135,231 130,238" fill="#185FA5"/>
+    <line x1="140" y1="238" x2="140" y2="214" stroke="#D85A30"/><polygon points="135,215 145,215 140,208" fill="#D85A30"/>
+    <line x1="335" y1="208" x2="335" y2="232" stroke="#185FA5"/><polygon points="330,231 340,231 335,238" fill="#185FA5"/>
+    <line x1="345" y1="238" x2="345" y2="214" stroke="#D85A30"/><polygon points="340,215 350,215 345,208" fill="#D85A30"/>
+    <line x1="540" y1="208" x2="540" y2="232" stroke="#185FA5"/><polygon points="535,231 545,231 540,238" fill="#185FA5"/>
+    <line x1="550" y1="238" x2="550" y2="214" stroke="#D85A30"/><polygon points="545,215 555,215 550,208" fill="#D85A30"/>
+  </g>
+
+  <rect x="40" y="240" width="190" height="110" rx="8" fill="#534AB7"/>
+  <text x="135" y="264" text-anchor="middle" font-size="15" font-weight="600" fill="#FFFFFF">Access control</text>
+  <text x="135" y="286" text-anchor="middle" font-size="12" fill="#FFFFFF" fill-opacity="0.9">BAC · PACE</text>
+  <text x="135" y="303" text-anchor="middle" font-size="12" fill="#FFFFFF" fill-opacity="0.9">Chip / Terminal Auth.</text>
+  <text x="135" y="320" text-anchor="middle" font-size="12" fill="#FFFFFF" fill-opacity="0.9">Active Authentication</text>
+  <text x="135" y="337" text-anchor="middle" font-size="12" fill="#FFFFFF" fill-opacity="0.9">Secure messaging</text>
+
+  <rect x="245" y="240" width="190" height="110" rx="8" fill="#0F6E56"/>
+  <text x="340" y="264" text-anchor="middle" font-size="15" font-weight="600" fill="#FFFFFF">Data model (LDS)</text>
+  <text x="340" y="286" text-anchor="middle" font-size="12" fill="#FFFFFF" fill-opacity="0.9">Data groups · EF.SOD</text>
+  <text x="340" y="303" text-anchor="middle" font-size="12" fill="#FFFFFF" fill-opacity="0.9">EF.CardAccess · EF.COM</text>
+  <text x="340" y="320" text-anchor="middle" font-size="12" fill="#FFFFFF" fill-opacity="0.9">ISO 19794 / 39794</text>
+  <text x="340" y="337" text-anchor="middle" font-size="12" fill="#FFFFFF" fill-opacity="0.9">Passive Authentication</text>
+
+  <rect x="450" y="240" width="190" height="110" rx="8" fill="#5F5E5A"/>
+  <text x="545" y="264" text-anchor="middle" font-size="15" font-weight="600" fill="#FFFFFF">Cryptography</text>
+  <text x="545" y="286" text-anchor="middle" font-size="12" fill="#FFFFFF" fill-opacity="0.9">BouncyCastle</text>
+  <text x="545" y="303" text-anchor="middle" font-size="12" fill="#FFFFFF" fill-opacity="0.9">RSA · ECDSA · DH · ECDH</text>
+  <text x="545" y="320" text-anchor="middle" font-size="12" fill="#FFFFFF" fill-opacity="0.9">3DES · AES · SHA</text>
+  <text x="545" y="337" text-anchor="middle" font-size="12" fill="#FFFFFF" fill-opacity="0.9">CMS signatures</text>
+
+  <g stroke-width="2">
+    <line x1="130" y1="352" x2="130" y2="372" stroke="#185FA5"/><polygon points="125,371 135,371 130,378" fill="#185FA5"/>
+    <line x1="140" y1="378" x2="140" y2="358" stroke="#D85A30"/><polygon points="135,359 145,359 140,352" fill="#D85A30"/>
+    <line x1="335" y1="352" x2="335" y2="372" stroke="#185FA5"/><polygon points="330,371 340,371 335,378" fill="#185FA5"/>
+    <line x1="345" y1="378" x2="345" y2="358" stroke="#D85A30"/><polygon points="340,359 350,359 345,352" fill="#D85A30"/>
+  </g>
+
+  <rect x="40" y="380" width="600" height="56" rx="8" fill="#854F0B"/>
+  <text x="60" y="414" font-size="20" font-weight="600" fill="#FFFFFF">Card access</text>
+  <text x="620" y="413" text-anchor="end" font-size="13" fill="#FFFFFF">CardService · APDUs · TLV · ATR · card files</text>
+
+  <g stroke-width="2">
+    <line x1="140" y1="438" x2="140" y2="474" stroke="#185FA5"/><polygon points="135,473 145,473 140,480" fill="#185FA5"/>
+    <line x1="150" y1="480" x2="150" y2="444" stroke="#D85A30"/><polygon points="145,445 155,445 150,438" fill="#D85A30"/>
+  </g>
+
+  <rect x="40" y="466" width="600" height="84" rx="12" fill="none" stroke="#888780" stroke-width="1.5" stroke-dasharray="6 4"/>
+  <text x="620" y="480" text-anchor="end" font-size="12" font-weight="600" letter-spacing="1" fill="#888780">HARDWARE</text>
+  <rect x="60" y="486" width="170" height="52" rx="8" fill="#444441"/>
+  <text x="145" y="507" text-anchor="middle" font-size="15" font-weight="600" fill="#FFFFFF">PC/SC</text>
+  <text x="145" y="526" text-anchor="middle" font-size="12" fill="#FFFFFF" fill-opacity="0.85">WinSCard · pcsc-lite</text>
+  <rect x="254" y="486" width="170" height="52" rx="8" fill="#444441"/>
+  <text x="339" y="507" text-anchor="middle" font-size="15" font-weight="600" fill="#FFFFFF">Contactless reader</text>
+  <text x="339" y="526" text-anchor="middle" font-size="12" fill="#FFFFFF" fill-opacity="0.85">ISO/IEC 14443</text>
+  <rect x="448" y="486" width="170" height="52" rx="8" fill="#444441"/>
+  <text x="533" y="507" text-anchor="middle" font-size="15" font-weight="600" fill="#FFFFFF">eMRTD chip</text>
+  <text x="533" y="526" text-anchor="middle" font-size="12" fill="#FFFFFF" fill-opacity="0.85">passport · ID card</text>
+
+  <g stroke="#888780" stroke-width="2" fill="#888780">
+    <line x1="236" y1="512" x2="248" y2="512"/><polygon points="248,508 248,516 253,512" stroke="none"/><polygon points="236,508 236,516 231,512" stroke="none"/>
+    <line x1="430" y1="512" x2="442" y2="512"/><polygon points="442,508 442,516 447,512" stroke="none"/><polygon points="430,508 430,516 425,512" stroke="none"/>
+  </g>
+</svg>

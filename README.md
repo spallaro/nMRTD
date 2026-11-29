@@ -17,6 +17,7 @@ It is a from-scratch **C# port of [JMRTD](https://jmrtd.org/)**, the reference J
 ## Contents
 
 - [Features](#features)
+- [Architecture](#architecture)
 - [Installation](#installation)
 - [Quick start](#quick-start)
   - [Reading a document with BAC](#reading-a-document-with-bac)
@@ -39,6 +40,15 @@ It is a from-scratch **C# port of [JMRTD](https://jmrtd.org/)**, the reference J
 - **LDS (Logical Data Structure) parsing** — EF.COM, EF.SOD, and data groups DG1 through DG16 (MRZ, facial/fingerprint/iris images, additional personal/document details, security infos, and more), plus **Passive Authentication**: verifying each data group's hash and the EF.SOD's CMS/PKCS#7 signature.
 - **Biometric data models** for both **ISO/IEC 19794** (face/finger/iris, the common case) and the newer **ISO/IEC 39794** standard, wrapped per **CBEFF** (ISO/IEC 7816-11).
 - **Native AOT and trimming friendly**, with no reflection-based dispatch or serialization — built to publish as a self-contained native executable on any of the supported platforms.
+
+## Architecture
+
+![nMRTD architecture: applications on top of PassportService, which uses the access control protocols, the LDS data model and the cryptography, over the card access layer, PC/SC, the contactless reader and the chip](docs/architecture.svg)
+
+`PassportService` is the entry point: it opens the chip, runs the access control protocols and
+reads the files of the document, which the LDS classes then parse and verify. The card access layer
+(`nMRTD.SmartCards`, the port of SCUBA) exchanges the commands with the chip through PC/SC.
+[DOCUMENTATION.md](DOCUMENTATION.md) describes each layer.
 
 ## Installation
 
