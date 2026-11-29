@@ -3,6 +3,33 @@
 nMRTD has its own version numbers, independent of JMRTD's; each release says which JMRTD and SCUBA
 code it is based on.
 
+## Unreleased
+
+Based on JMRTD 0.8.11-SNAPSHOT (`bb62243e`) and SCUBA 0.1.1.
+
+This brings in the additions of SCUBA 0.1.1 (no fixes: JMRTD does not use them yet), in
+`nMRTD.SmartCards`.
+
+### Added
+
+- **`Atr`**: parses an ISO/IEC 7816-3 Answer-to-Reset or the pseudo-ATR that a PC/SC reader returns
+  for a contactless card (historical bytes, protocols, TCK check), and builds the pseudo-ATRs of
+  Type A and Type B cards.
+- **`AtrInfo`** and the interindustry data objects **`CardServiceData`**, **`CardCapabilities`**
+  and **`ExtendedLengthInfo`** (ISO/IEC 7816-4): what a card announces about itself in EF.ATR/INFO
+  or in the historical bytes of its ATR, such as support for command chaining and extended length
+  APDUs and the maximum APDU lengths. They can be encoded back, for test cards.
+- **`CardService.GetHistoricalBytes()`, `GetUid()` and `GetIso14443Type()`**, with the new
+  `Iso14443Type` enum. `PcscCardService` reads the UID and the type (A or B) with the PC/SC GET
+  DATA pseudo-APDUs, only for contactless cards, once per session and without notifying the APDU
+  listeners; `PassportService` delegates them to the card service it wraps. Classes that derive
+  from `CardService` get default implementations, so they keep compiling.
+- `Iso7816` gets the constants these use: the tags `43`, `47`, `4F` and `7F66`, EF.DIR and
+  EF.ATR/INFO, GET DATA and the status word `6A81`.
+
+SCUBA's `ATRTest`, `ATRInfoTest` and `CardServiceATRTest` and the GET DATA cases of
+`TerminalCardServiceTest` are ported.
+
 ## 0.8.12-alpha.1 (2026-11-28)
 
 Based on JMRTD 0.8.11-SNAPSHOT (`bb62243e`) and SCUBA 0.1.0.

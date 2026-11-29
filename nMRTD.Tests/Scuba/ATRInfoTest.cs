@@ -294,6 +294,39 @@ public class ATRInfoTest
     public void extendedLengthInfo_notPositive_isRejected() =>
         Assert.ThrowsAny<ArgumentException>(() => ExtendedLengthInfo.Of(0, 1000));
 
+    // ---- nMRTD only: the ATRs of the documents read with nMRTD.Cli (README, Tested documents) ----
+
+    [Fact]
+    public void realDocuments_italianPassport()
+    {
+        Atr atr = Atr.Parse(Bytes("3B8F80018091E1319865B0850300EF739441C08D"))!;
+        Assert.True(atr.IsPseudoAtr());
+        Assert.True(atr.IsTckValid());
+
+        AtrInfo info = AtrInfo.FromHistoricalBytes(atr.GetHistoricalBytes());
+        Assert.Equal(0x80, info.GetCategoryIndicator());
+        Assert.Equal([0x49, 0x43, 0x46, 0x47], info.GetTags());
+        CardCapabilities capabilities = info.GetCardCapabilities()!;
+        Assert.True(capabilities.IsCommandChainingSupported());
+        Assert.True(capabilities.IsExtendedLengthSupported());
+        Assert.False(capabilities.IsExtendedLengthInfoInEfAtrInfo());
+        Assert.Equal(1, capabilities.GetMaxLogicalChannels());
+    }
+
+    [Fact]
+    public void realDocuments_italianIdentityCard()
+    {
+        Atr atr = Atr.Parse(Bytes("3B8F80018031806549544A3443120FFF8290008A"))!;
+        Assert.True(atr.IsPseudoAtr());
+        Assert.True(atr.IsTckValid());
+
+        AtrInfo info = AtrInfo.FromHistoricalBytes(atr.GetHistoricalBytes());
+        Assert.Equal([0x43, 0x46, 0x41, 0x48], info.GetTags());
+        Assert.True(info.GetCardServiceData()!.IsApplicationSelectionByFullDfName());
+        Assert.Equal("ITJ4C", System.Text.Encoding.ASCII.GetString(info.GetDataObject(0x46)!));
+        Assert.Null(info.GetCardCapabilities());
+    }
+
     // ---- nMRTD only: equality and text of the value classes ----
 
     [Fact]
