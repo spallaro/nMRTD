@@ -36,6 +36,9 @@ public sealed class PcscCardService : CardService
     private ICardReader? _reader;
     private int _sequenceNumber;
 
+    /// <summary>The answers of the reader to GET DATA, per session.</summary>
+    private readonly ContactlessGetData _getData;
+
     /// <param name="readerName">
     /// The PC/SC reader name to connect to, or <see langword="null"/> to use the first reader reported
     /// by the PC/SC resource manager at <see cref="Open"/> time. Use <see cref="GetReaderNames"/> to
@@ -44,6 +47,7 @@ public sealed class PcscCardService : CardService
     public PcscCardService(string? readerName = null)
     {
         _readerName = readerName;
+        _getData = new ContactlessGetData(GetAtr, TransmitToReader);
     }
 
     /// <summary>Enumerates the smart-card reader names currently known to the PC/SC resource manager.</summary>
@@ -76,6 +80,7 @@ public sealed class PcscCardService : CardService
             // SCardProtocol.Any: accept whatever protocol (T=0 or T=1) the reader negotiates --
             // contactless readers commonly report T=1, but this should not be hardcoded.
             _reader = _context.ConnectReader(readerName, SCardShareMode.Shared, SCardProtocol.Any);
+            _getData.Reset();
         }
         catch (PCSCException ex)
         {
@@ -97,12 +102,19 @@ public sealed class PcscCardService : CardService
     public override ResponseApdu Transmit(CommandApdu commandApdu)
     {
         ArgumentNullException.ThrowIfNull(commandApdu);
+        var responseApdu = new ResponseApdu(TransmitToReader(commandApdu.GetBytes()));
+        NotifyExchangedApdu(new ApduEvent(this, "RAW", _sequenceNumber++, commandApdu, responseApdu));
+        return responseApdu;
+    }
+
+    /// <summary>Sends a command APDU and returns the response APDU, without notifying the APDU listeners.</summary>
+    private byte[] TransmitToReader(byte[] commandBytes)
+    {
         if (_reader is null)
         {
             throw new CardServiceException("Card service is not open.");
         }
 
-        byte[] commandBytes = commandApdu.GetBytes();
         // Sized generously for the extended-length response (up to 65536 bytes of data + SW1 SW2) that
         // large LDS files (e.g. DG2 facial images) can require; PCSC.ICardReader.Transmit needs a
         // caller-sized receive buffer up front, it does not grow one for us.
@@ -119,9 +131,7 @@ public sealed class PcscCardService : CardService
 
         byte[] responseBytes = new byte[received];
         Array.Copy(receiveBuffer, responseBytes, received);
-        var responseApdu = new ResponseApdu(responseBytes);
-        NotifyExchangedApdu(new ApduEvent(this, "RAW", _sequenceNumber++, commandApdu, responseApdu));
-        return responseApdu;
+        return responseBytes;
     }
 
     public override byte[] GetAtr()
@@ -139,6 +149,32 @@ public sealed class PcscCardService : CardService
             throw new CardServiceException("Failed to read ATR: " + ex.Message, ex);
         }
     }
+
+    /// <summary>
+    /// The historical bytes of the ATR, or <see langword="null"/> for an ISO/IEC 14443 Type B card (see
+    /// <see cref="GetIso14443Type"/>), whose pseudo-ATR carries ATQB fields instead (SCUBA 0.1.1, 064fcf5).
+    /// </summary>
+    public override byte[]? GetHistoricalBytes() =>
+        GetIso14443Type() == Iso14443Type.B ? null : base.GetHistoricalBytes();
+
+    /// <summary>
+    /// The UID (Type A) or PUPI (Type B) of a contactless card, from the PC/SC Part 3 GET DATA pseudo-APDU
+    /// <c>FF CA 00 00 00</c>, which the reader answers. Only sent if the ATR has the form of a PC/SC pseudo-ATR for
+    /// contactless cards, so a contact card doesn't receive it; sent at most once per session, and not passed to the
+    /// APDU listeners (SCUBA 0.1.1, 064fcf5).
+    /// </summary>
+    /// <returns>the identifier, or <see langword="null"/> if the card isn't contactless or the reader doesn't answer
+    /// the command</returns>
+    public override byte[]? GetUid() => _getData.GetUid();
+
+    /// <summary>
+    /// The ISO/IEC 14443 type of a contactless card: PC/SC Part 3 defines GET DATA <c>FF CA 01 00</c> (the historical
+    /// bytes of the ATS) for Type A cards only. So <see cref="Iso14443Type.A"/> if the reader answers both
+    /// <c>FF CA 00 00</c> and <c>FF CA 01 00</c>, <see cref="Iso14443Type.B"/> if it answers the first and reports
+    /// <c>6A81</c> (function not supported) for the second, <see langword="null"/> otherwise. Readers differ in this
+    /// (SCUBA 0.1.1, 064fcf5).
+    /// </summary>
+    public override Iso14443Type? GetIso14443Type() => _getData.GetIso14443Type();
 
     public override bool IsConnectionLost(Exception exception)
     {
@@ -168,6 +204,7 @@ public sealed class PcscCardService : CardService
 
     private void CloseInternal()
     {
+        _getData.Reset();
         if (_reader is not null)
         {
             try

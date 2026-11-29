@@ -34,6 +34,9 @@ public static class Iso7816
     public const byte InsReadBinary2 = 0xB1;
     public const byte InsSelectFile = 0xA4;
 
+    /// <summary>GET DATA; with CLA <c>FF</c> the PC/SC Part 3 pseudo-APDU that the reader answers (SCUBA 0.1.1, 064fcf5).</summary>
+    public const byte InsGetData = 0xCA;
+
     // SW (16-bit status words, widened to int per CommandApdu/ResponseApdu.Sw)
     public const int SwNoError = 0x9000;
     public const int SwFileNotFound = 0x6A82;
@@ -43,6 +46,9 @@ public static class Iso7816
     public const int SwConditionsNotSatisfied = 0x6985;
     public const int SwCommandNotAllowed = 0x6986;
     public const int SwUnknown = 0x6F00;
+
+    /// <summary>Function not supported (SCUBA 0.1.1, 4b55e55).</summary>
+    public const int SwFunctionNotSupported = 0x6A81;
 
     // Interindustry data objects and files that describe the card (SCUBA 0.1.1, 6929330).
 
