@@ -36,6 +36,10 @@ public abstract class SecurityInfo : AbstractLDSInfo
     /// <c>{joint-iso-itu-t(2) international-organizations(23) 136 mrtd(1) security(1) aaProtocolObject(5)}</c>.</summary>
     public const string ID_AA = "2.23.136.1.1.5";
 
+    /// <summary>Identifies an <see cref="EFDIRInfo"/>, a secured copy of EF.DIR (Doc 9303 Part 11, 9.2.10; JMRTD 0.8.11,
+    /// 4255efdd). <c>{joint-iso-itu-t(2) international-organizations(23) 136 mrtd(1) security(1) id-EFDIR(13)}</c>.</summary>
+    public const string ID_EFDIR = "2.23.136.1.1.13";
+
     public static readonly string ID_PK_DH = EacObjectIdentifiers.id_PK_DH.Id;
     public static readonly string ID_PK_ECDH = EacObjectIdentifiers.id_PK_ECDH.Id;
 
@@ -244,6 +248,11 @@ public abstract class SecurityInfo : AbstractLDSInfo
                     return new PACEDomainParameterInfo(oid, domainParameters, parameterId);
                 }
                 return new PACEDomainParameterInfo(oid, domainParameters);
+            }
+
+            if (EFDIRInfo.CheckRequiredIdentifier(oid))
+            {
+                return new EFDIRInfo(oid, Asn1OctetString.GetInstance(requiredData).GetOctets());
             }
 
             /* NOTE: Java logs a warning "Unsupported SecurityInfo, oid = ..." here; omitted per the

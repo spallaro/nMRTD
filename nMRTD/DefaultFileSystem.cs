@@ -93,8 +93,10 @@ public class DefaultFileSystem : IFileSystemStructured
     }
 
     /// <summary>
-    /// Indicates that the content of a file has no outer tag, such as EF.ATR/INFO (Doc 9303 Part 10, 3.11.1), so that its
-    /// length cannot be taken from the first tag. Such a file is selected with SELECT (not by short file identifier) and
+    /// Indicates that the content of a file has no outer tag, such as EF.ATR/INFO or EF.DIR (Doc 9303 Part 10, 3.11.1 and
+    /// 3.11.2), so that its length cannot be taken from the first tag. EF.CVCA has no outer tag either, but it is not
+    /// registered here: it has a fixed length and is recognized by its first tag (<c>42</c>, a CA reference), because
+    /// its file identifier is <c>011C</c> only by default (the TerminalAuthenticationInfo in DG14 can give another one). Such a file is selected with SELECT (not by short file identifier) and
     /// read completely with short READ BINARY commands until the end of the file. Doc 9303 doesn't specify how a chip
     /// indicates the end of a file; the Supplement to Doc 9303 (Release 11, issue R2-p1_v2_sIII_0039) lists what
     /// ISO/IEC 7816-4 allows, and all of it ends the file here: a short block with <c>9000</c> or <c>6282</c>,

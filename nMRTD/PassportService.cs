@@ -75,6 +75,13 @@ public class PassportService : AbstractMRTDCardService
     /// </summary>
     public const short EF_ATR_INFO = Iso7816.EfAtrInfo;
 
+    /// <summary>
+    /// EF.DIR, in the master file (Doc 9303 Part 10, 3.11.2). Read it with <see cref="ReadEFDIR"/>, or with
+    /// <see cref="GetInputStream(short, int)"/> before selecting the eMRTD application: the file has no outer tag, so the
+    /// root file system reads it until the end of the file (JMRTD 0.8.11, 4255efdd).
+    /// </summary>
+    public const short EF_DIR = Iso7816.EfDir;
+
     /// <summary>File identifier for data group 1. Data group 1 contains the MRZ.</summary>
     public const short EF_DG1 = 0x0101;
 
@@ -145,8 +152,14 @@ public class PassportService : AbstractMRTDCardService
     /// <summary>Short file identifier for EF.ATR/INFO (in the master file).</summary>
     public const byte SFI_ATR_INFO = 0x01;
 
+    /// <summary>Short file identifier for EF.DIR (in the master file).</summary>
+    public const byte SFI_DIR = 0x1E;
+
     /// <summary>More than any EF.ATR/INFO needs.</summary>
     private const int MaxAtrInfoLength = 32767;
+
+    /// <summary>More than any EF.DIR needs.</summary>
+    private const int MaxDirLength = 32767;
 
     /// <summary>Short file identifier for file.</summary>
     public const byte SFI_DG1 = 0x01;
@@ -301,6 +314,7 @@ public class PassportService : AbstractMRTDCardService
         _rootFileSystem = new DefaultFileSystem(_readBinarySender, false); // Some passports (UK?) don't support SFI for EF.CardAccess.
         _appletFileSystem = new DefaultFileSystem(_readBinarySender, isSfiEnabled);
         _rootFileSystem.AddFileWithoutOuterTag(EF_ATR_INFO, MaxAtrInfoLength);
+        _rootFileSystem.AddFileWithoutOuterTag(EF_DIR, MaxDirLength);
     }
 
     /// <summary>
@@ -517,25 +531,10 @@ public class PassportService : AbstractMRTDCardService
     {
         lock (_lock)
         {
-            if (_isAppletSelected)
+            byte[]? content = ReadMasterFile(EF_ATR_INFO, "EF.ATR/INFO");
+            if (content == null)
             {
-                throw new InvalidOperationException("EF.ATR/INFO is in the master file, read it before selecting the eMRTD application");
-            }
-            byte[] content;
-            try
-            {
-                using CardFileInputStream inputStream = GetInputStream(EF_ATR_INFO, _maxBlockSize);
-                content = Io.InputStreams.ReadFully(inputStream, inputStream.Length);
-            }
-            catch (CardServiceException cse) when (IsFileAbsent(cse))
-            {
-                _secureMessagingSender.Log.Debug(LogCategory, $"No EF.ATR/INFO, SW = {cse.Sw & 0xFFFF:x}.");
                 return null;
-            }
-            catch (IOException ioe)
-            {
-                // Not expected, the file system has buffered the complete file.
-                throw new CardServiceException("Error reading EF.ATR/INFO", ioe);
             }
             try
             {
@@ -546,6 +545,66 @@ public class PassportService : AbstractMRTDCardService
                 _secureMessagingSender.Log.Warn(LogCategory, $"Malformed EF.ATR/INFO {Hex.BytesToHexString(content)}: {ioe.Message}");
                 return null;
             }
+        }
+    }
+
+    /// <summary>
+    /// Reads EF.DIR from the master file (Doc 9303 Part 10, 3.11.2: SELECT followed by READ BINARY), with secure
+    /// messaging if access control has already set it up. Call it before selecting the eMRTD application. EF.DIR is not
+    /// signed; if EF.CardSecurity contains an <see cref="EFDIRInfo"/>, compare the file with
+    /// <see cref="EFDIRInfo.GetEFDIRFile"/> (JMRTD 0.8.11, 4255efdd).
+    /// </summary>
+    /// <returns>the file, or <see langword="null"/> if the chip doesn't have it (<c>6A82</c>, or <c>6982</c>,
+    /// <c>6D00</c>, <c>6E00</c>, which some chips return in the master file) or its content is malformed</returns>
+    /// <exception cref="InvalidOperationException">if the eMRTD application is selected</exception>
+    /// <exception cref="CardServiceException">on other errors</exception>
+    public EFDIRFile? ReadEFDIR()
+    {
+        lock (_lock)
+        {
+            byte[]? content = ReadMasterFile(EF_DIR, "EF.DIR");
+            if (content == null)
+            {
+                return null;
+            }
+            try
+            {
+                return new EFDIRFile(new MemoryStream(content, writable: false));
+            }
+            catch (IOException ioe)
+            {
+                _secureMessagingSender.Log.Warn(LogCategory, $"Malformed EF.DIR {Hex.BytesToHexString(content)}: {ioe.Message}");
+                return null;
+            }
+        }
+    }
+
+    /// <summary>Reads a file from the master file.</summary>
+    /// <param name="fid">the file identifier</param>
+    /// <param name="name">the name of the file, for messages</param>
+    /// <returns>the content of the file, or <see langword="null"/> if the chip doesn't have it</returns>
+    /// <exception cref="InvalidOperationException">if the eMRTD application is selected</exception>
+    /// <exception cref="CardServiceException">on other errors</exception>
+    private byte[]? ReadMasterFile(short fid, string name)
+    {
+        if (_isAppletSelected)
+        {
+            throw new InvalidOperationException($"{name} is in the master file, read it before selecting the eMRTD application");
+        }
+        try
+        {
+            using CardFileInputStream inputStream = GetInputStream(fid, _maxBlockSize);
+            return Io.InputStreams.ReadFully(inputStream, inputStream.Length);
+        }
+        catch (CardServiceException cse) when (IsFileAbsent(cse))
+        {
+            _secureMessagingSender.Log.Debug(LogCategory, $"No {name}, SW = {cse.Sw & 0xFFFF:x}.");
+            return null;
+        }
+        catch (IOException ioe)
+        {
+            // Not expected, the file system has buffered the complete file.
+            throw new CardServiceException($"Error reading {name}", ioe);
         }
     }
 
