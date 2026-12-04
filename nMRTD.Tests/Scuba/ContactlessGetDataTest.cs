@@ -100,30 +100,44 @@ public class ContactlessGetDataTest
     }
 
     /// <summary>
-    /// nMRTD only: a Type B card whose pseudo-ATR has historical bytes that are not the 8 ATQB bytes. The Italian
-    /// passport on a REINER SCT cyberJack RFID basis: the reader answers 6A81 to <c>FF CA 01 00</c>, and the 15
-    /// historical bytes are compact-TLV data objects with the card capabilities (SCUBA 0.1.1 reports none).
+    /// Read with a REINER SCT cyberJack, which reports 6A81 for <c>FF CA 01 00</c> for Type A cards too: an Italian
+    /// passport and identity card (cyberJack RFID basis), a Dutch passport and emulated Type A cards with 8 and no
+    /// historical bytes (cyberJack wave). SCUBA 0.1.2, 9c87b78 and 7524b10 (JMRTD bug #94).
     /// </summary>
-    [Fact]
-    public void testGetData_TypeBWithDataObjects_HistoricalBytesKept()
-    {
-        var reader = new FakeReader(Convert.FromHexString("3B8F80018091E1319865B0850300EF739441C08D"), 0x9000, Convert.FromHexString("12345678"), 0x6A81);
+    private static readonly byte[] CyberJackAtrPassportIt = Convert.FromHexString("3B8F80018091E1319865B0850300EF739441C08D");
+    private static readonly byte[] CyberJackAtrIdCardIt = Convert.FromHexString("3B8F80018031806549544A3443120FFF8290008A");
+    private static readonly byte[] CyberJackAtrPassportNl = Convert.FromHexString("3B85800180738421E0B2");
+    private static readonly byte[] CyberJackAtr8HistoricalBytes = Convert.FromHexString("3B88800180738421000000005F");
+    private static readonly byte[] CyberJackAtrNoHistoricalBytes = Convert.FromHexString("3B80800101");
 
-        Assert.Equal(Iso14443Type.B, reader.GetData.GetIso14443Type());
-        byte[] historicalBytes = reader.HistoricalBytes()!;
-        Assert.Equal(Convert.FromHexString("8091E1319865B0850300EF739441C0"), historicalBytes);
-        Assert.True(AtrInfo.FromHistoricalBytes(historicalBytes).GetCardCapabilities()!.IsExtendedLengthSupported());
+    [Fact]
+    public void testGetData_FunctionNotSupportedForTypeA_TypeUnknown()
+    {
+        var reader = new FakeReader(CyberJackAtrPassportIt, 0x9000, Convert.FromHexString("08B148D0"), 0x6A81);
+        Assert.Null(reader.GetData.GetIso14443Type());
+        // nMRTD only: the card capabilities of the passport remain available.
+        Assert.True(AtrInfo.FromHistoricalBytes(reader.HistoricalBytes()).GetCardCapabilities()!.IsExtendedLengthSupported());
+
+        reader = new FakeReader(CyberJackAtrIdCardIt, 0x9000, Convert.FromHexString("08B148D0"), 0x6A81);
+        Assert.Null(reader.GetData.GetIso14443Type());
+        Assert.Equal(Convert.FromHexString("8031806549544A3443120FFF829000"), reader.HistoricalBytes());
+
+        reader = new FakeReader(CyberJackAtrPassportNl, 0x9000, Convert.FromHexString("087B0570"), 0x6A81);
+        Assert.Null(reader.GetData.GetIso14443Type());
+        Assert.Equal(Convert.FromHexString("80738421E0"), reader.HistoricalBytes());
+
+        reader = new FakeReader(CyberJackAtrNoHistoricalBytes, 0x9000, Convert.FromHexString("11223344"), 0x6A81);
+        Assert.Null(reader.GetData.GetIso14443Type());
+        Assert.Empty(reader.HistoricalBytes()!);
     }
 
-    [Theory]
-    [InlineData(null, "8073C82110", "8073C82110")]
-    [InlineData(Iso14443Type.A, "8073C82110", "8073C82110")]
-    [InlineData(Iso14443Type.B, "0000000080817400", null)] // the 8 ATQB bytes
-    [InlineData(Iso14443Type.B, "8091E1319865B0850300EF739441C0", "8091E1319865B0850300EF739441C0")]
-    [InlineData(Iso14443Type.B, null, null)]
-    public void historicalBytesFor_dropsOnlyAtqbFields(Iso14443Type? type, string? historicalBytes, string? expected) =>
-        Assert.Equal(expected == null ? null : Convert.FromHexString(expected),
-            ContactlessGetData.HistoricalBytesFor(type, historicalBytes == null ? null : Convert.FromHexString(historicalBytes)));
+    [Fact]
+    public void testGetData_FunctionNotSupportedForTypeA_8HistoricalBytes_TakenForTypeB()
+    {
+        var reader = new FakeReader(CyberJackAtr8HistoricalBytes, 0x9000, Convert.FromHexString("11223344"), 0x6A81);
+        Assert.Equal(Iso14443Type.B, reader.GetData.GetIso14443Type());
+        Assert.Null(reader.HistoricalBytes());
+    }
 
     /// <summary>nMRTD only: an ATR that is not well-formed is not a contactless card.</summary>
     [Fact]
@@ -160,7 +174,7 @@ public class ContactlessGetDataTest
 
         /// <summary>What <see cref="PcscCardService.GetHistoricalBytes"/> returns.</summary>
         public byte[]? HistoricalBytes() =>
-            ContactlessGetData.HistoricalBytesFor(GetData.GetIso14443Type(), Atr.Parse(_atr)?.GetHistoricalBytes());
+            GetData.GetIso14443Type() == Iso14443Type.B ? null : Atr.Parse(_atr)?.GetHistoricalBytes();
 
         private byte[] Transmit(byte[] command)
         {

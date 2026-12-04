@@ -14,6 +14,14 @@ Based on JMRTD 0.8.11-SNAPSHOT (`bb62243e`) and SCUBA 0.1.1.
   data objects in them and the card capabilities (command chaining, extended length APDUs, logical
   channels). `--share` leaves out the UID.
 
+### Fixed
+
+- **`PcscCardService` takes a card for Type B only if its pseudo-ATR has the 8 historical bytes of a
+  Type B card** (SCUBA 0.1.2). A REINER SCT cyberJack reports that it cannot return the historical
+  bytes of the ATS (`6A81`) for Type A cards too, so their type is now unknown instead of B; the
+  Italian identity card and passport read with it were reported as Type B. Their historical bytes
+  are returned, as SCUBA 0.1.2 now does too (JMRTD bug #94, closed).
+
 ## 0.9.0-alpha.1 (2026-11-29)
 
 Based on JMRTD 0.8.11-SNAPSHOT (`bb62243e`) and SCUBA 0.1.1.

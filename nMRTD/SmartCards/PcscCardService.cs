@@ -152,13 +152,12 @@ public sealed class PcscCardService : CardService
 
     /// <summary>
     /// The historical bytes of the ATR, or <see langword="null"/> for an ISO/IEC 14443 Type B card (see
-    /// <see cref="GetIso14443Type"/>) whose pseudo-ATR carries the 8 bytes of ATQB fields instead (SCUBA 0.1.1,
-    /// 064fcf5). Unlike SCUBA, the historical bytes of a Type B card are returned if they have another length, as
-    /// some readers put data objects there (reported upstream as JMRTD bug #94,
-    /// https://sourceforge.net/p/jmrtd/bugs/94/); see <see cref="ContactlessGetData.HistoricalBytesFor"/>.
+    /// <see cref="GetIso14443Type"/>), whose pseudo-ATR carries ATQB and ATTRIB fields instead (SCUBA 0.1.1, 064fcf5).
+    /// A card is only taken for Type B if its pseudo-ATR has 8 historical bytes, so data objects that some readers put
+    /// there in more bytes are returned (SCUBA 0.1.2, 9c87b78 and 7524b10; JMRTD bug #94).
     /// </summary>
     public override byte[]? GetHistoricalBytes() =>
-        ContactlessGetData.HistoricalBytesFor(GetIso14443Type(), base.GetHistoricalBytes());
+        GetIso14443Type() == Iso14443Type.B ? null : base.GetHistoricalBytes();
 
     /// <summary>
     /// The UID (Type A) or PUPI (Type B) of a contactless card, from the PC/SC Part 3 GET DATA pseudo-APDU
@@ -173,9 +172,10 @@ public sealed class PcscCardService : CardService
     /// <summary>
     /// The ISO/IEC 14443 type of a contactless card: PC/SC Part 3 defines GET DATA <c>FF CA 01 00</c> (the historical
     /// bytes of the ATS) for Type A cards only. So <see cref="Iso14443Type.A"/> if the reader answers both
-    /// <c>FF CA 00 00</c> and <c>FF CA 01 00</c>, <see cref="Iso14443Type.B"/> if it answers the first and reports
-    /// <c>6A81</c> (function not supported) for the second, <see langword="null"/> otherwise. Readers differ in this
-    /// (SCUBA 0.1.1, 064fcf5).
+    /// <c>FF CA 00 00</c> and <c>FF CA 01 00</c>, <see cref="Iso14443Type.B"/> if it answers the first, reports
+    /// <c>6A81</c> (function not supported) for the second, and the pseudo-ATR has 8 historical bytes,
+    /// <see langword="null"/> otherwise. Readers differ in this: a REINER SCT cyberJack reports <c>6A81</c> for Type A
+    /// cards too (SCUBA 0.1.1, 064fcf5; SCUBA 0.1.2, 7524b10).
     /// </summary>
     public override Iso14443Type? GetIso14443Type() => _getData.GetIso14443Type();
 

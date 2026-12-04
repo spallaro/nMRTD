@@ -72,9 +72,12 @@ internal sealed class ContactlessGetData(Func<byte[]> getAtr, Func<byte[], byte[
 
     /// <summary>
     /// The ISO/IEC 14443 type of a contactless card: <see cref="Iso14443Type.A"/> if the reader answers both
-    /// <c>FF CA 00 00</c> and <c>FF CA 01 00</c>, <see cref="Iso14443Type.B"/> if it answers the first and reports
-    /// <c>6A81</c> (function not supported) for the second, <see langword="null"/> otherwise. Readers differ in this;
-    /// SCUBA checked it with an OMNIKEY 5x21.
+    /// <c>FF CA 00 00</c> and <c>FF CA 01 00</c>. <see cref="Iso14443Type.B"/> if it answers the first and reports
+    /// <c>6A81</c> (function not supported) for the second, and the pseudo-ATR has the 8 historical bytes of a Type B
+    /// card (ATQB and ATTRIB fields). <see langword="null"/> otherwise. Readers differ in this: an OMNIKEY 5x21 answers
+    /// <c>FF CA 01 00</c> for Type A cards, a REINER SCT cyberJack reports <c>6A81</c> for both types, so with a
+    /// cyberJack a Type A card with 8 historical bytes is taken for Type B (SCUBA 0.1.2, 7524b10; JMRTD bug #94,
+    /// https://sourceforge.net/p/jmrtd/bugs/94/).
     /// </summary>
     public Iso14443Type? GetIso14443Type()
     {
@@ -91,7 +94,7 @@ internal sealed class ContactlessGetData(Func<byte[]> getAtr, Func<byte[], byte[
                     {
                         _type = Iso14443Type.A;
                     }
-                    else if (sw == Iso7816.SwFunctionNotSupported)
+                    else if (sw == Iso7816.SwFunctionNotSupported && HasTypeBHistoricalBytesLength())
                     {
                         _type = Iso14443Type.B;
                     }
@@ -101,24 +104,23 @@ internal sealed class ContactlessGetData(Func<byte[]> getAtr, Func<byte[], byte[
         }
     }
 
-    /// <summary>The length of the historical bytes of a Type B pseudo-ATR built from the ATQB: application data (4),
-    /// protocol info (3), MBLI (1).</summary>
-    internal const int AtqbHistoricalBytesLength = 8;
+    /// <summary>The length of the historical bytes of a Type B pseudo-ATR: ATQB application data (4), protocol info
+    /// (3), and a byte with the MBLI of the ATTRIB response (PC/SC Part 3, table 3-5).</summary>
+    private const int TypeBHistoricalBytesLength = 8;
 
-    /// <summary>
-    /// The historical bytes to report for a card of the given type. For a Type B card, SCUBA reports none: the
-    /// historical bytes of its pseudo-ATR are ATQB fields, which are not data objects. That form has exactly 8 bytes
-    /// (PC/SC Part 3, table 3-5). Some readers put other data there, of another length: the REINER SCT cyberJack RFID
-    /// basis gives 15 bytes of compact-TLV data objects for the Italian identity card and passport, with the card
-    /// capabilities of the passport. So nMRTD reports none for Type B only if there are 8 bytes, unlike SCUBA 0.1.1,
-    /// which reports none for every Type B card. Reported upstream as JMRTD bug #94
-    /// (https://sourceforge.net/p/jmrtd/bugs/94/).
-    /// </summary>
-    /// <param name="type">the ISO/IEC 14443 type, or <see langword="null"/> if not known</param>
-    /// <param name="historicalBytes">the historical bytes of the ATR</param>
-    /// <returns>the historical bytes, or <see langword="null"/> if they are ATQB fields</returns>
-    internal static byte[]? HistoricalBytesFor(Iso14443Type? type, byte[]? historicalBytes) =>
-        type == Iso14443Type.B && historicalBytes?.Length == AtqbHistoricalBytesLength ? null : historicalBytes;
+    /// <summary>Whether the historical bytes of the ATR have the length of those of a Type B pseudo-ATR.</summary>
+    private bool HasTypeBHistoricalBytesLength()
+    {
+        try
+        {
+            return Atr.Parse(getAtr())?.GetHistoricalBytes().Length == TypeBHistoricalBytesLength;
+        }
+        catch (IOException)
+        {
+            // Not a well-formed ATR.
+            return false;
+        }
+    }
 
     /// <summary>Whether the ATR has the form of the PC/SC Part 3 pseudo-ATR for contactless cards.</summary>
     private bool IsContactless()
