@@ -37,7 +37,7 @@ public sealed class ApplicationDirectory : IEquatable<ApplicationDirectory>
     private const int RecordTemplateTag = 0x70;
 
     private readonly IReadOnlyList<DataObjects.DataObject> _dataObjects;
-    private readonly IReadOnlyList<ApplicationTemplate> _applicationTemplates;
+    private readonly System.Collections.ObjectModel.ReadOnlyCollection<ApplicationTemplate> _applicationTemplates;
 
     /// <exception cref="IOException">if an application template is malformed</exception>
     private ApplicationDirectory(List<DataObjects.DataObject> dataObjects)
