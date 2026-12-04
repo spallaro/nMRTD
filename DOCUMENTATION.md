@@ -31,6 +31,7 @@ CardService (abstract)                          nMRTD/SmartCards/CardService.cs
             └─ PassportService (concrete)        nMRTD/PassportService.cs
 
 PcscCardService : CardService (concrete)         nMRTD/SmartCards/PcscCardService.cs
+PcscReaders (static)                             nMRTD/SmartCards/PcscReaders.cs
 ```
 
 - **`CardService`** is the transport-agnostic contract: `Open()`, `IsOpen`, `Transmit(CommandApdu)`,
@@ -38,7 +39,8 @@ PcscCardService : CardService (concrete)         nMRTD/SmartCards/PcscCardServic
   (`AddApduListener`/`RemoveApduListener`/`ApduListeners`) used for tracing. It implements
   `IDisposable` (`Dispose()` calls `Close()`).
 - **`PcscCardService`** is the concrete transport built on the `PCSC`/`PCSC.Iso7816` NuGet
-  packages — the only file in the library that references those packages directly.
+  packages — with `PcscReaders`, the only files in the library that reference those packages directly.
+- **`PcscReaders`** lists the readers and waits for a reader and a document, or for its removal.
 - **`FileSystemCardService`** adds `CardFileInputStream GetInputStream(short fid, int maxBlockSize)`
   — the file-oriented read API — to the raw APDU contract.
 - **`AbstractMRTDCardService`** adds the whole MRTD protocol surface as abstract methods:
@@ -66,6 +68,26 @@ if none are available), and connects with `SCardShareMode.Shared` and `SCardProt
 — both T=0 and T=1 are accepted deliberately, because many contactless readers report T=1.
 Any `PCSCException` raised during connection is caught and rethrown as a
 `CardServiceException`, with the partially-open connection torn down first.
+
+To wait for the document instead of failing when it is not there yet, use `PcscReaders` (same API as
+nNIS) before `Open()`, and pass the reader name it returns:
+
+```csharp
+public static IReadOnlyList<string> List();                    // connected readers, empty if none
+public static string WaitForCard(string? readerName = null,    // null = any reader; returns the reader name
+    Action<ReaderWaitState>? onStateChanged = null,            // NoReader, then WaitingForCard
+    CancellationToken cancellationToken = default);            // cancelling throws OperationCanceledException
+public static string WaitForCardMatching(Func<string, bool>? readerFilter, ...);
+public static void WaitForRemoval(string readerName, CancellationToken cancellationToken = default);
+```
+
+The wait uses `SCardGetStatusChange` with a timeout of `PcscReaders.PollInterval` (500 ms) and lists the
+readers again after each timeout, so a reader plugged in while waiting is found; cancellation interrupts the
+blocking call with `SCardCancel`. A card counts as present when the reader reports it present and not mute
+or held exclusively by another program. Windows stops the smart card service when the last reader is
+unplugged: that is reported as `NoReader`, like an empty list. Other PC/SC failures throw
+`CardServiceException`. `WaitForRemoval` returns when the document is taken away or the reader is gone, so
+that the same document is not read twice in a loop.
 
 `Transmit(CommandApdu)` allocates a 65538-byte receive buffer (sized for extended-length
 responses — DG2 face images can be up to 65536 bytes), calls the underlying PC/SC
@@ -1355,7 +1377,7 @@ The two third-party dependencies are both fully-managed, reflection-light:
   though this is a property of BouncyCastle's own implementation rather than something
   nMRTD controls directly.
 - **`PCSC`/`PCSC.Iso7816`** wrap the platform's native PC/SC library (WinSCard on Windows,
-  PC/SC-lite on Linux/macOS) via P/Invoke, confined entirely to `PcscCardService.cs`. This
+  PC/SC-lite on Linux/macOS) via P/Invoke, confined to `PcscCardService.cs` and `PcscReaders.cs`. This
   is inherently a native-interop boundary rather than a reflection concern; it works
   unmodified under Native AOT since P/Invoke is fully supported (indeed one of the
   motivating use cases for AOT).

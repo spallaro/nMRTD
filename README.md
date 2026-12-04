@@ -86,8 +86,12 @@ using nMRTD;
 using nMRTD.Lds.Icao;
 using nMRTD.SmartCards;
 
-// Connect to the first available PC/SC reader.
-var cardService = new PcscCardService();
+// Wait for a document on a PC/SC reader (or use new PcscCardService() for the first reader, without waiting).
+string readerName = PcscReaders.WaitForCard(
+    onStateChanged: state => Console.WriteLine(state == ReaderWaitState.NoReader
+        ? "Connect a reader..."
+        : "Place the document on the reader..."));
+var cardService = new PcscCardService(readerName);
 var passportService = new PassportService(
     cardService,
     PassportService.NormalMaxTransceiveLength,

@@ -19,12 +19,13 @@ namespace nMRTD.SmartCards;
 /// <summary>
 /// New concrete <see cref="CardService"/> implementation (no JMRTD/scuba Java source to mirror) that
 /// provides cross-platform (Windows/Linux/macOS) PC/SC smart-card access via the <c>PCSC</c> NuGet
-/// package. Keeps this project's only reference to <c>PCSC.*</c> confined to this one file, per the
-/// porting convention that the rest of the library only ever sees the <see cref="CardService"/>
-/// abstraction.
+/// package. Keeps this project's references to <c>PCSC.*</c> confined to this file and
+/// <see cref="PcscReaders"/>, per the porting convention that the rest of the library only ever sees the
+/// <see cref="CardService"/> abstraction.
 ///
 /// Deliberately minimal: a synchronous establish-context -&gt; connect -&gt; transmit -&gt; disconnect flow.
-/// Reader/card removal events and T=0 GET RESPONSE chaining are left as call sites' responsibility (the
+/// To wait for a reader and a document before opening, and for its removal afterwards, use
+/// <see cref="PcscReaders"/>. T=0 GET RESPONSE chaining is left as call sites' responsibility (the
 /// higher <c>nMRTD</c> protocol layer already needs to handle GET RESPONSE chaining regardless of
 /// transport, since JMRTD's own APDU senders do), not implemented as a transport-level feature here.
 /// </summary>
