@@ -52,6 +52,21 @@ public class PassportServiceTest
         Assert.Null(GetAppletFileSystem(passportService).GetWrapper());
     }
 
+    /// <summary>After access control the commands in the master file need secure messaging too (Doc 9303 Part 11,
+    /// 9.8.3; JMRTD 0.8.11, 514a7df1).</summary>
+    [Fact]
+    public void settingTheWrapperSetsItForBothFileSystems()
+    {
+        PassportService passportService = CreatePassportService(new ScriptedCardService());
+        SecureMessagingWrapper wrapper = CreateWrapper();
+
+        typeof(PassportService).GetMethod("SetWrapper", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(passportService, [wrapper]);
+
+        Assert.Same(wrapper, passportService.GetWrapper());
+        Assert.Same(wrapper, GetRootFileSystem(passportService).GetWrapper());
+        Assert.Same(wrapper, GetAppletFileSystem(passportService).GetWrapper());
+    }
+
     private static PassportService CreatePassportService(ScriptedCardService service) =>
         new(service, PassportService.NormalMaxTransceiveLength, PassportService.DefaultMaxBlocksize, true, true);
 

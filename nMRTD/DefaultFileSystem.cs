@@ -62,6 +62,9 @@ public class DefaultFileSystem : IFileSystemStructured
 
     private readonly Dictionary<short, DefaultFileInfo> _fileInfos;
 
+    /// <summary>Maps the files whose content has no outer tag to the maximum length to read (JMRTD 0.8.11, 514a7df1).</summary>
+    private readonly Dictionary<short, int> _fidToMaxLengthWithoutOuterTag = [];
+
     private readonly IReadOnlyDictionary<short, byte> _fidToSfi;
 
     private IApduWrapper? _wrapper;
@@ -87,6 +90,30 @@ public class DefaultFileSystem : IFileSystemStructured
         _isSfiEnabled = isSfiEnabled;
         _fidToSfi = fidToSfi ?? throw new ArgumentNullException(nameof(fidToSfi));
         _maxReadBinaryLength = PassportService.ExtendedMaxTransceiveLength;
+    }
+
+    /// <summary>
+    /// Indicates that the content of a file has no outer tag, such as EF.ATR/INFO (Doc 9303 Part 10, 3.11.1), so that its
+    /// length cannot be taken from the first tag. Such a file is selected with SELECT (not by short file identifier) and
+    /// read completely with short READ BINARY commands until the end of the file. Doc 9303 doesn't specify how a chip
+    /// indicates the end of a file; the Supplement to Doc 9303 (Release 11, issue R2-p1_v2_sIII_0039) lists what
+    /// ISO/IEC 7816-4 allows, and all of it ends the file here: a short block with <c>9000</c> or <c>6282</c>,
+    /// <c>6CXX</c> (then the block is read again with Le = XX), and, when the file ends exactly at a block boundary, an
+    /// empty block or a checking error (<c>6282</c>, <c>6BXX</c> or <c>6A86</c>) (JMRTD 0.8.11, 514a7df1).
+    /// </summary>
+    /// <param name="fid">the file identifier</param>
+    /// <param name="maxLength">the maximum length to read, at most 32767 (the largest offset of a READ BINARY with INS = B0)</param>
+    /// <exception cref="ArgumentOutOfRangeException">if <paramref name="maxLength"/> is out of range</exception>
+    internal void AddFileWithoutOuterTag(short fid, int maxLength)
+    {
+        if (maxLength < 0 || maxLength > 32767)
+        {
+            throw new ArgumentOutOfRangeException(nameof(maxLength), $"Maximum length {maxLength} out of range");
+        }
+        lock (_lock)
+        {
+            _fidToMaxLengthWithoutOuterTag[fid] = maxLength;
+        }
     }
 
     /// <summary>Sets the current wrapper to the given APDU wrapper. Subsequent APDUs will be wrapped before sending to the ICC.</summary>
@@ -274,6 +301,11 @@ public class DefaultFileSystem : IFileSystemStructured
             // Not cached, actually read some bytes to determine file info.
             try
             {
+                if (_fidToMaxLengthWithoutOuterTag.TryGetValue(_selectedFid, out int maxLengthWithoutOuterTag))
+                {
+                    return ReadFileInfoUntilEnd(maxLengthWithoutOuterTag);
+                }
+
                 // Each passport file consists of a TLV structure, read ahead to determine length.
                 // EF.CVCA is the exception and has a fixed length of CVCAFile.Length.
                 byte[]? prefix;
@@ -337,6 +369,87 @@ public class DefaultFileSystem : IFileSystemStructured
                 throw;
             }
         }
+    }
+
+    /// <summary>Selects the file without outer tag that should be selected and reads it until the end of the file.</summary>
+    /// <param name="maxLength">the maximum length to read</param>
+    /// <returns>the file info, with the complete content buffered</returns>
+    /// <exception cref="CardServiceException">on error, or if the file is longer than <paramref name="maxLength"/></exception>
+    private DefaultFileInfo ReadFileInfoUntilEnd(int maxLength)
+    {
+        if (!_isSelected)
+        {
+            SendSelectFile(_selectedFid);
+            _isSelected = true;
+        }
+        int blockLength = Math.Min(PassportService.NormalMaxTransceiveLength, _maxReadBinaryLength);
+        using var content = new MemoryStream();
+        while (true)
+        {
+            int offset = (int)content.Length;
+            byte[]? block;
+            try
+            {
+                block = SendReadBinaryWithCorrectedLe(offset, blockLength);
+            }
+            catch (CardServiceException cse) when (offset > 0 && IsEndOfFileAtBlockBoundary(cse.Sw))
+            {
+                // The file ended exactly at the end of the previous block.
+                break;
+            }
+            if (block is null || block.Length == 0)
+            {
+                break;
+            }
+            content.Write(block, 0, block.Length);
+            if (content.Length > maxLength)
+            {
+                throw new CardServiceException($"File {_selectedFid & 0xFFFF:x} too long, more than {maxLength} bytes");
+            }
+            if (block.Length < blockLength)
+            {
+                break;
+            }
+        }
+        byte[] bytes = content.ToArray();
+        var fileInfo = new DefaultFileInfo(_selectedFid, bytes.Length);
+        fileInfo.AddFragment(0, bytes);
+        _fileInfos[_selectedFid] = fileInfo;
+        return fileInfo;
+    }
+
+    /// <summary>
+    /// Sends a READ BINARY for the selected file, and sends it again with Le = XX if the chip answers <c>6CXX</c>, which
+    /// gives the number of bytes left in the file (Supplement to Doc 9303, R2-p1_v2_sIII_0039, case 1c).
+    /// </summary>
+    /// <exception cref="CardServiceException">on error, also if the chip answers <c>6CXX</c> with XX more than
+    /// <paramref name="le"/>, or answers <c>6CXX</c> again</exception>
+    private byte[]? SendReadBinaryWithCorrectedLe(int offset, int le)
+    {
+        try
+        {
+            return SendReadBinary(offset, le, false);
+        }
+        catch (CardServiceException cse) when ((cse.Sw & 0xFF00) == Iso7816.SwCorrectLength00)
+        {
+            int correctedLe = (cse.Sw & 0xFF) == 0 ? 256 : cse.Sw & 0xFF;
+            if (correctedLe > le)
+            {
+                throw;
+            }
+            return SendReadBinary(offset, correctedLe, false);
+        }
+    }
+
+    /// <summary>
+    /// Whether a status word, in answer to a READ BINARY at a block boundary, indicates the end of the file: an end of
+    /// file warning or a checking error about the offset (Supplement to Doc 9303, R2-p1_v2_sIII_0039, case 2). Errors
+    /// about security or secure messaging are not included.
+    /// </summary>
+    private static bool IsEndOfFileAtBlockBoundary(int sw)
+    {
+        sw &= 0xFFFF;
+        return sw == Iso7816.SwEndOfFile || (sw & 0xFF00) == Iso7816.SwWrongP1P2 || sw == Iso7816.SwIncorrectP1P2;
     }
 
     /// <summary>Determines the file length by inspecting a prefix of bytes read from the (TLV contents of a) file.</summary>

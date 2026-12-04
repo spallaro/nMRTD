@@ -47,6 +47,21 @@ public static class Iso7816
     public const int SwCommandNotAllowed = 0x6986;
     public const int SwUnknown = 0x6F00;
 
+    /// <summary>Wrong parameters P1-P2 (offset outside the EF).</summary>
+    public const int SwWrongP1P2 = 0x6B00;
+
+    /// <summary>Incorrect parameters P1-P2.</summary>
+    public const int SwIncorrectP1P2 = 0x6A86;
+
+    /// <summary>Wrong Le field: <c>6CXX</c>, XX gives the exact length.</summary>
+    public const int SwCorrectLength00 = 0x6C00;
+
+    /// <summary>Instruction not supported.</summary>
+    public const int SwInsNotSupported = 0x6D00;
+
+    /// <summary>Class not supported.</summary>
+    public const int SwClaNotSupported = 0x6E00;
+
     /// <summary>Function not supported (SCUBA 0.1.1, 4b55e55).</summary>
     public const int SwFunctionNotSupported = 0x6A81;
 

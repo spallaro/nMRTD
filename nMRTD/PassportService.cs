@@ -18,6 +18,7 @@ using Org.BouncyCastle.Crypto.Parameters;
 
 using nMRTD.Cert;
 using nMRTD.Logging;
+using nMRTD.Lds;
 using nMRTD.Protocol;
 using nMRTD.SmartCards;
 
@@ -66,6 +67,13 @@ public class PassportService : AbstractMRTDCardService
 
     /// <summary>Card Security.</summary>
     public const short EF_CARD_SECURITY = 0x011D;
+
+    /// <summary>
+    /// EF.ATR/INFO, in the master file (Doc 9303 Part 10, 3.11.1). Read it with <see cref="ReadATRInfo"/>, or with
+    /// <see cref="GetInputStream(short, int)"/> before selecting the eMRTD application: the file has no outer tag, so
+    /// the root file system reads it until the end of the file (JMRTD 0.8.11, 7a8e5dff and 514a7df1).
+    /// </summary>
+    public const short EF_ATR_INFO = Iso7816.EfAtrInfo;
 
     /// <summary>File identifier for data group 1. Data group 1 contains the MRZ.</summary>
     public const short EF_DG1 = 0x0101;
@@ -133,6 +141,12 @@ public class PassportService : AbstractMRTDCardService
 
     /// <summary>Short file identifier for card security file.</summary>
     public const byte SFI_CARD_SECURITY = 0x1D;
+
+    /// <summary>Short file identifier for EF.ATR/INFO (in the master file).</summary>
+    public const byte SFI_ATR_INFO = 0x01;
+
+    /// <summary>More than any EF.ATR/INFO needs.</summary>
+    private const int MaxAtrInfoLength = 32767;
 
     /// <summary>Short file identifier for file.</summary>
     public const byte SFI_DG1 = 0x01;
@@ -286,6 +300,7 @@ public class PassportService : AbstractMRTDCardService
 
         _rootFileSystem = new DefaultFileSystem(_readBinarySender, false); // Some passports (UK?) don't support SFI for EF.CardAccess.
         _appletFileSystem = new DefaultFileSystem(_readBinarySender, isSfiEnabled);
+        _rootFileSystem.AddFileWithoutOuterTag(EF_ATR_INFO, MaxAtrInfoLength);
     }
 
     /// <summary>
@@ -339,9 +354,7 @@ public class PassportService : AbstractMRTDCardService
     public override void SendSelectMf()
     {
         _readBinarySender.SendSelectMf();
-        _wrapper = null;
-        _rootFileSystem.SetWrapper(null);
-        _appletFileSystem.SetWrapper(null);
+        SetWrapper(null);
     }
 
     /// <inheritdoc />
@@ -358,8 +371,7 @@ public class PassportService : AbstractMRTDCardService
             }
 
             BACResult bacResult = new BACProtocol(_bacSender, _maxTransceiveLengthForSecureMessaging, _shouldCheckMac, _secureMessagingSender.Log).DoBAC(bacKey);
-            _wrapper = bacResult.Wrapper;
-            _appletFileSystem.SetWrapper(_wrapper);
+            SetWrapper(bacResult.Wrapper);
             return bacResult;
         }
     }
@@ -370,8 +382,7 @@ public class PassportService : AbstractMRTDCardService
         lock (_lock)
         {
             BACResult bacResult = new BACProtocol(_bacSender, _maxTransceiveLengthForSecureMessaging, _shouldCheckMac, _secureMessagingSender.Log).DoBAC(kEnc, kMac);
-            _wrapper = bacResult.Wrapper;
-            _appletFileSystem.SetWrapper(_wrapper);
+            SetWrapper(bacResult.Wrapper);
             return bacResult;
         }
     }
@@ -383,8 +394,7 @@ public class PassportService : AbstractMRTDCardService
         {
             PACEResult paceResult = new PaceProtocol(_paceSender, _wrapper, _maxTransceiveLengthForPaceProtocol, _maxTransceiveLengthForSecureMessaging, _shouldCheckMac, _secureMessagingSender.Log)
                 .DoPace(keySpec, oid, staticParameters, parameterId);
-            _wrapper = paceResult.Wrapper;
-            _appletFileSystem.SetWrapper(_wrapper);
+            SetWrapper(paceResult.Wrapper);
             return paceResult;
         }
     }
@@ -396,8 +406,7 @@ public class PassportService : AbstractMRTDCardService
         {
             EACCAResult caResult = new EACCAProtocol(_eacCaSender, GetWrapper()!, _maxTransceiveLengthForSecureMessaging, _shouldCheckMac, _secureMessagingSender.Log)
                 .DoCA(keyId, oid, publicKeyOID, publicKey);
-            _wrapper = caResult.Wrapper;
-            _appletFileSystem.SetWrapper(_wrapper);
+            SetWrapper(caResult.Wrapper);
             return caResult;
         }
     }
@@ -455,9 +464,7 @@ public class PassportService : AbstractMRTDCardService
         try
         {
             _service.Close();
-            _wrapper = null;
-            _rootFileSystem.SetWrapper(null);
-            _appletFileSystem.SetWrapper(null);
+            SetWrapper(null);
             _secureMessagingSender.Log.Info(LogCategory, "Card service closed.");
         }
         finally
@@ -479,11 +486,74 @@ public class PassportService : AbstractMRTDCardService
     /// <returns>the wrapper</returns>
     public override SecureMessagingWrapper? GetWrapper()
     {
-        // The applet file system shares this wrapper (set in DoBAC, DoPACE and DoEACCA), it never replaces it. As in
+        // Both file systems share this wrapper (set in DoBAC, DoPACE and DoEACCA), they never replace it. As in
         // JMRTD 0.8.11 (commit ab463f56); before, the file system's wrapper was taken when its send sequence counter
         // was higher, which right after a rollback was a stale copy.
         return _wrapper;
     }
+
+    /// <summary>
+    /// Sets the secure messaging wrapper of this service and of both file systems. Commands for files in the master
+    /// file, such as EF.CardAccess and EF.ATR/INFO, use secure messaging after access control too: a plain APDU would
+    /// abort it (Doc 9303-11, 9.8.3). Before, only the applet file system got the wrapper (JMRTD 0.8.11, 514a7df1).
+    /// </summary>
+    private void SetWrapper(SecureMessagingWrapper? wrapper)
+    {
+        _wrapper = wrapper;
+        _rootFileSystem.SetWrapper(wrapper);
+        _appletFileSystem.SetWrapper(wrapper);
+    }
+
+    /// <summary>
+    /// Reads EF.ATR/INFO from the master file (Doc 9303 Part 10, 3.11.1: SELECT followed by READ BINARY until the end of
+    /// the file), with secure messaging if access control has already set it up. Call it before selecting the eMRTD
+    /// application, typically before access control, as with EF.CardAccess (JMRTD 0.8.11, 7a8e5dff and 514a7df1).
+    /// </summary>
+    /// <returns>the file, or <see langword="null"/> if the chip doesn't have it (<c>6A82</c>, or <c>6982</c>,
+    /// <c>6D00</c>, <c>6E00</c>, which some chips return in the master file) or its content is malformed</returns>
+    /// <exception cref="InvalidOperationException">if the eMRTD application is selected</exception>
+    /// <exception cref="CardServiceException">on other errors</exception>
+    public ATRInfoFile? ReadATRInfo()
+    {
+        lock (_lock)
+        {
+            if (_isAppletSelected)
+            {
+                throw new InvalidOperationException("EF.ATR/INFO is in the master file, read it before selecting the eMRTD application");
+            }
+            byte[] content;
+            try
+            {
+                using CardFileInputStream inputStream = GetInputStream(EF_ATR_INFO, _maxBlockSize);
+                content = Io.InputStreams.ReadFully(inputStream, inputStream.Length);
+            }
+            catch (CardServiceException cse) when (IsFileAbsent(cse))
+            {
+                _secureMessagingSender.Log.Debug(LogCategory, $"No EF.ATR/INFO, SW = {cse.Sw & 0xFFFF:x}.");
+                return null;
+            }
+            catch (IOException ioe)
+            {
+                // Not expected, the file system has buffered the complete file.
+                throw new CardServiceException("Error reading EF.ATR/INFO", ioe);
+            }
+            try
+            {
+                return new ATRInfoFile(new MemoryStream(content, writable: false));
+            }
+            catch (IOException ioe)
+            {
+                _secureMessagingSender.Log.Warn(LogCategory, $"Malformed EF.ATR/INFO {Hex.BytesToHexString(content)}: {ioe.Message}");
+                return null;
+            }
+        }
+    }
+
+    /// <summary>Whether a card error says that a file in the master file is absent: <c>6A82</c>, or <c>6982</c>,
+    /// <c>6D00</c>, <c>6E00</c>, which some chips return in the master file. The status word may be on an inner
+    /// exception, as the file system wraps the errors of READ BINARY.</summary>
+    private static bool IsFileAbsent(CardServiceException cse) =>
+        (cse.Sw & 0xFFFF) is Iso7816.SwFileNotFound or Iso7816.SwSecurityStatusNotSatisfied or Iso7816.SwInsNotSupported or Iso7816.SwClaNotSupported;
 
     /// <inheritdoc />
     public override ResponseApdu Transmit(CommandApdu commandApdu) => _service.Transmit(commandApdu);

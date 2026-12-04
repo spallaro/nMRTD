@@ -118,6 +118,117 @@ public class DefaultFileSystemTest
         Assert.True(service.Requests[1].IsTLVEncodedOffsetNeeded);
     }
 
+    // ---- Files without outer tag (JMRTD 0.8.11, 514a7df1) ----
+
+    /// <summary>EF.ATR/INFO has no outer tag: its first data object (47) would give a length of 5.</summary>
+    [Fact]
+    public void readsFileWithoutOuterTagUntilShortBlock()
+    {
+        byte[] file = Convert.FromHexString("4703000040" + "7F660802020800020203E8");
+        var service = new RecordingReadBinaryService();
+        service.AddFile(PassportService.EF_ATR_INFO, 0x01, file);
+        var fileSystem = new DefaultFileSystem(service, true);
+        fileSystem.AddFileWithoutOuterTag(PassportService.EF_ATR_INFO, 1000);
+
+        fileSystem.SelectFile(PassportService.EF_ATR_INFO);
+
+        Assert.Equal(file.Length, fileSystem.GetSelectedPath()[0].FileLength);
+        Assert.Equal(file, fileSystem.ReadBinary(0, file.Length));
+        Assert.Single(service.SelectedFIDs); // selected with SELECT, also when SFI is enabled
+        Assert.Single(service.Requests);
+        Assert.False(service.Requests[0].IsSFIEnabled);
+        Assert.Equal(PassportService.NormalMaxTransceiveLength, service.Requests[0].RequestedLength);
+    }
+
+    [Fact]
+    public void readsFileWithoutOuterTagInBlocksUntilEmptyBlock()
+    {
+        byte[] file = CreateTLVFile(0x53, 509); // 512 bytes, exactly two blocks
+        var service = new RecordingReadBinaryService();
+        service.AddFile(PassportService.EF_ATR_INFO, 0x01, file);
+        var fileSystem = new DefaultFileSystem(service, false);
+        fileSystem.AddFileWithoutOuterTag(PassportService.EF_ATR_INFO, 1000);
+        var wrapper = nMRTD.Tests.Helpers.SecureMessagingFixtures.NewWrapper(false);
+        fileSystem.SetWrapper(wrapper);
+
+        fileSystem.SelectFile(PassportService.EF_ATR_INFO);
+
+        Assert.Equal(file, fileSystem.ReadBinary(0, file.Length));
+        Assert.Equal([0, 256, 512], service.Requests.Select(r => r.Offset));
+        // SELECT and READ BINARY use the wrapper (JMRTD checks that its send sequence counter advanced).
+        Assert.Equal(4, service.Wrappers.Count);
+        Assert.All(service.Wrappers, w => Assert.Same(wrapper, w));
+    }
+
+    [Fact]
+    public void rejectsFileWithoutOuterTagLongerThanMaximum()
+    {
+        var service = new RecordingReadBinaryService();
+        service.AddFile(PassportService.EF_ATR_INFO, 0x01, new byte[300]);
+        var fileSystem = new DefaultFileSystem(service, false);
+        fileSystem.AddFileWithoutOuterTag(PassportService.EF_ATR_INFO, 299);
+
+        Assert.ThrowsAny<CardServiceException>(() => fileSystem.SelectFile(PassportService.EF_ATR_INFO));
+        Assert.ThrowsAny<ArgumentException>(() => fileSystem.AddFileWithoutOuterTag(PassportService.EF_ATR_INFO, 32768));
+        Assert.ThrowsAny<ArgumentException>(() => fileSystem.AddFileWithoutOuterTag(PassportService.EF_ATR_INFO, -1));
+    }
+
+    /// <summary>Supplement to Doc 9303, R2-p1_v2_sIII_0039, case 1c: 6CXX gives the number of bytes left.</summary>
+    [Theory]
+    [InlineData(40)]
+    [InlineData(300)]
+    public void readsFileWithoutOuterTagAgainWithCorrectedLe(int length)
+    {
+        byte[] file = CreateTLVFile(0x53, length - (length < 128 ? 2 : 4));
+        var service = new RecordingReadBinaryService { IsLeCorrectedWith6C = true };
+        service.AddFile(PassportService.EF_ATR_INFO, 0x01, file);
+        var fileSystem = new DefaultFileSystem(service, false);
+        fileSystem.AddFileWithoutOuterTag(PassportService.EF_ATR_INFO, 1000);
+
+        fileSystem.SelectFile(PassportService.EF_ATR_INFO);
+
+        Assert.Equal(file, fileSystem.ReadBinary(0, file.Length));
+        Assert.Equal(length % 256, service.Requests[^1].RequestedLength);
+    }
+
+    /// <summary>Supplement to Doc 9303, R2-p1_v2_sIII_0039, case 2: an offset at the end of the file gives a checking error.</summary>
+    [Theory]
+    [InlineData(0x6282)]
+    [InlineData(0x6B00)]
+    [InlineData(0x6B01)]
+    [InlineData(0x6A86)]
+    public void endsFileWithoutOuterTagAtBlockBoundaryOnCheckingError(int sw)
+    {
+        byte[] file = CreateTLVFile(0x53, 253); // 256 bytes
+        var service = new RecordingReadBinaryService { EndOfFileStatusWord = sw };
+        service.AddFile(PassportService.EF_ATR_INFO, 0x01, file);
+        var fileSystem = new DefaultFileSystem(service, false);
+        fileSystem.AddFileWithoutOuterTag(PassportService.EF_ATR_INFO, 1000);
+
+        fileSystem.SelectFile(PassportService.EF_ATR_INFO);
+
+        Assert.Equal(file, fileSystem.ReadBinary(0, file.Length));
+        Assert.Single(service.Requests); // one block, then the checking error at offset 256
+    }
+
+    [Fact]
+    public void failsFileWithoutOuterTagOnOtherErrors()
+    {
+        // Security status not satisfied at a block boundary is not the end of the file.
+        var service = new RecordingReadBinaryService { EndOfFileStatusWord = Iso7816.SwSecurityStatusNotSatisfied };
+        service.AddFile(PassportService.EF_ATR_INFO, 0x01, CreateTLVFile(0x53, 253));
+        var fileSystem = new DefaultFileSystem(service, false);
+        fileSystem.AddFileWithoutOuterTag(PassportService.EF_ATR_INFO, 1000);
+        Assert.ThrowsAny<CardServiceException>(() => fileSystem.SelectFile(PassportService.EF_ATR_INFO));
+
+        // An empty file: a checking error on the first block is an error, not the end of the file.
+        var emptyFileService = new RecordingReadBinaryService { EndOfFileStatusWord = Iso7816.SwWrongP1P2 };
+        emptyFileService.AddFile(PassportService.EF_ATR_INFO, 0x01, []);
+        var emptyFileSystem = new DefaultFileSystem(emptyFileService, false);
+        emptyFileSystem.AddFileWithoutOuterTag(PassportService.EF_ATR_INFO, 1000);
+        Assert.ThrowsAny<CardServiceException>(() => emptyFileSystem.SelectFile(PassportService.EF_ATR_INFO));
+    }
+
     private static byte[] CreateTLVFile(int tag, int valueLength)
     {
         int lengthByteCount = valueLength < 128 ? 1 : valueLength < 256 ? 2 : 3;
@@ -159,6 +270,15 @@ public class DefaultFileSystemTest
 
         public bool FailNextReadWithWrongLength { get; set; }
 
+        /// <summary>If not 0, the status word for a read at or past the end of the file (instead of an empty response).</summary>
+        public int EndOfFileStatusWord { get; set; }
+
+        /// <summary>Whether a read for more bytes than are left gets 6CXX (no data).</summary>
+        public bool IsLeCorrectedWith6C { get; set; }
+
+        /// <summary>The wrapper each SELECT and READ BINARY was sent with.</summary>
+        public List<IApduWrapper?> Wrappers { get; } = [];
+
         public void AddFile(short fid, byte sfi, byte[] contents)
         {
             _filesByFID[fid] = (byte[])contents.Clone();
@@ -183,6 +303,7 @@ public class DefaultFileSystemTest
             }
             _selectedFID = fid;
             SelectedFIDs.Add(fid);
+            Wrappers.Add(wrapper);
         }
 
         public byte[] SendReadBinary(IApduWrapper? wrapper, int sfi, int offset, int le, bool isSfiEnabled, bool isTlvEncodedOffsetNeeded)
@@ -199,7 +320,18 @@ public class DefaultFileSystemTest
                 throw new CardServiceException("No file selected");
             }
 
-            int responseLength = Math.Min(Math.Min(le, MaximumResponseLength), file.Length - offset);
+            Wrappers.Add(wrapper);
+            int remainingLength = file.Length - offset;
+            if (EndOfFileStatusWord != 0 && remainingLength <= 0)
+            {
+                throw new CardServiceException("End of file", EndOfFileStatusWord);
+            }
+            if (IsLeCorrectedWith6C && remainingLength > 0 && le > remainingLength)
+            {
+                throw new CardServiceException("Wrong Le", Iso7816.SwCorrectLength00 | (remainingLength & 0xFF));
+            }
+
+            int responseLength = Math.Max(0, Math.Min(Math.Min(le, MaximumResponseLength), remainingLength));
             Requests.Add(new ReadRequest(sfi, offset, le, responseLength, isSfiEnabled, isTlvEncodedOffsetNeeded));
             return file[offset..(offset + responseLength)];
         }
@@ -211,6 +343,7 @@ public class DefaultFileSystemTest
         {
             Sfi = sfi;
             Offset = offset;
+            RequestedLength = requestedLength;
             ResponseLength = responseLength;
             IsSFIEnabled = isSFIEnabled;
             IsTLVEncodedOffsetNeeded = isTLVEncodedOffsetNeeded;
@@ -223,6 +356,8 @@ public class DefaultFileSystemTest
         public int Sfi { get; }
 
         public int Offset { get; }
+
+        public int RequestedLength { get; }
 
         public int ResponseLength { get; }
 
