@@ -382,10 +382,31 @@ public class EACCAProtocol
             }
 
             var generator = new DHKeyPairGenerator();
-            generator.Init(new DHKeyGenerationParameters(random, piccDHPublicKey.Parameters));
+            generator.Init(new DHKeyGenerationParameters(random, WithoutPrivateValueLength(piccDHPublicKey.Parameters)));
             return generator.GenerateKeyPair();
         }
 
         throw new ArgumentException($"Unsupported agreement algorithm {agreementAlg}");
     }
+
+    /// <summary>
+    /// Returns the given Diffie-Hellman parameters without the private value length <c>l</c>, keeping <c>p</c>,
+    /// <c>g</c> and (when present) <c>q</c>, <c>j</c> and the validation parameters (JMRTD 0.8.11, 58a3d628,
+    /// <c>Util.withoutPrivateValueLength</c>).
+    /// </summary>
+    /// <remarks>
+    /// <c>l</c> describes the private key that goes with the chip's parameters, not the PCD's ephemeral one, and key
+    /// agreement only needs the same group. Documents encode values that are rejected or that would make the private
+    /// value needlessly short: Italian DG14s have <c>l = 1024</c> and <c>l = 152</c>, and some documents encode the X9.42
+    /// <c>q</c> under the PKCS #3 OID, so that it is decoded as <c>l</c>. Without <c>l</c>, Bouncy Castle chooses the
+    /// length of the private value (from <c>q</c> if present, otherwise from <c>p</c>). The shared secret and the secure
+    /// messaging keys are computed as before.
+    /// </remarks>
+    internal static DHParameters WithoutPrivateValueLength(DHParameters parameters) =>
+        parameters.L == 0
+            ? parameters
+            : new DHParameters(parameters.P, parameters.G, parameters.Q, DefaultMinimumPrivateValueLength, 0, parameters.J, parameters.ValidationParameters);
+
+    /// <summary>The minimum length of the private value that Bouncy Castle uses when <c>l</c> is absent.</summary>
+    private const int DefaultMinimumPrivateValueLength = 160;
 }
