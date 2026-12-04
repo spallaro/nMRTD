@@ -743,6 +743,11 @@ public class PaceProtocol
                     int tag86 = step4ResponseInputStream.ReadTag();
                     if (tag86 != 0x86)
                     {
+                        // The PICC's authentication token is data object 0x86 (Doc 9303-11, 4.4.5, Table 4). Deliberately
+                        // lenient (JMRTD 0.8.11, c0223776): the value is still checked against the expected token below, so
+                        // another tag doesn't weaken the authentication, and a chip that gets only the tag wrong can still
+                        // be read. Conformance test ISO7816_C_25 of ICAO TR RF and Protocol Testing Part 4 (ISO7816_G_25
+                        // of BSI TR-03105-5.1) expects an abort here.
                         _log.Warn(LogCategory, $"Was expecting tag 0x86, found: {tag86:x}");
                     }
 
