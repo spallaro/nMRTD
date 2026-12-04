@@ -65,7 +65,11 @@ public class PassportService : AbstractMRTDCardService
     /// <summary>Card Access.</summary>
     public const short EF_CARD_ACCESS = 0x011C;
 
-    /// <summary>Card Security.</summary>
+    /// <summary>
+    /// EF.CardSecurity, in the master file (Doc 9303 Part 10, 3.11.4). Read it with <see cref="ReadMasterFileBytes"/>
+    /// after PACE and before selecting the eMRTD application: in the application, the same file identifier is
+    /// <see cref="EF_SOD"/>, and <c>GetInputStream</c> would return that file instead.
+    /// </summary>
     public const short EF_CARD_SECURITY = 0x011D;
 
     /// <summary>
@@ -578,6 +582,41 @@ public class PassportService : AbstractMRTDCardService
             }
         }
     }
+
+    /// <summary>
+    /// Reads a file from the master file (SELECT followed by READ BINARY), with secure messaging if access control has
+    /// already set it up, and returns its content as read (JMRTD 0.8.11, be9b4459). This is the way to read the files in
+    /// the master file without a dedicated method, such as EF.CardAccess and EF.CardSecurity; parse the content with the
+    /// classes in <c>nMRTD.Lds</c>, for instance <see cref="CardSecurityFile"/>.
+    /// </summary>
+    /// <remarks>
+    /// Unlike <c>GetInputStream</c>, which reads from the eMRTD application once it is selected, this method only reads
+    /// from the master file. That matters for EF.CardSecurity: in the eMRTD application, its file identifier
+    /// <c>011D</c> is EF.SOD. Read EF.CardSecurity after PACE (its read access condition, Doc 9303 Part 10, Table 34)
+    /// and before selecting the eMRTD application.
+    /// </remarks>
+    /// <param name="fid">the file identifier, for instance <see cref="EF_CARD_ACCESS"/> or <see cref="EF_CARD_SECURITY"/></param>
+    /// <returns>the content of the file, or <see langword="null"/> if the chip doesn't have it (<c>6A82</c>, or
+    /// <c>6D00</c>, <c>6E00</c>, which some chips return in the master file) or doesn't allow reading it (<c>6982</c>,
+    /// for EF.CardSecurity typically before PACE)</returns>
+    /// <exception cref="InvalidOperationException">if the eMRTD application is selected</exception>
+    /// <exception cref="CardServiceException">on other errors</exception>
+    public byte[]? ReadMasterFileBytes(short fid)
+    {
+        lock (_lock)
+        {
+            return ReadMasterFile(fid, GetMasterFileName(fid));
+        }
+    }
+
+    private static string GetMasterFileName(short fid) => fid switch
+    {
+        EF_CARD_ACCESS => "EF.CardAccess",
+        EF_CARD_SECURITY => "EF.CardSecurity",
+        EF_ATR_INFO => "EF.ATR/INFO",
+        EF_DIR => "EF.DIR",
+        _ => $"EF {fid & 0xFFFF:X4}",
+    };
 
     /// <summary>Reads a file from the master file.</summary>
     /// <param name="fid">the file identifier</param>

@@ -18,16 +18,9 @@ using nMRTD.SmartCards;
 namespace nMRTD.Lds.Icao;
 
 /// <summary>
-/// Port of <c>org.jmrtd.lds.icao.AdditionalDetailDataGroup</c>: abstract superclass for DG11 and DG12.
-///
-/// NOTE on an upstream JMRTD quirk preserved here: the Java <c>AdditionalDetailDataGroup(int tag)</c>
-/// constructor ignores its <c>tag</c> parameter and always passes <c>EF_DG11_TAG</c> to the super
-/// constructor (<c>public AdditionalDetailDataGroup(int tag) { super(EF_DG11_TAG); }</c>), so a
-/// <c>DG12File</c> built from data starts out with the DG11 tag in its <c>tag</c> field. This has no
-/// effect on the encoding: <c>DG11File</c> and <c>DG12File</c> override <c>GetTag()</c>, and
-/// <c>AbstractTaggedLDSFile.WriteObject</c> writes (and stores) <c>GetTag()</c>, so a DG12 is always
-/// written with tag <c>0x6C</c>, as in JMRTD. The stream constructor
-/// (<see cref="AdditionalDetailDataGroup(int, Stream)"/>) forwards <c>tag</c> correctly.
+/// Port of <c>org.jmrtd.lds.icao.AdditionalDetailDataGroup</c>: abstract superclass for DG11 and DG12. The constructor
+/// uses the given data group tag; it used to pass DG11's tag always, which DG12File hid by overriding <c>GetTag()</c>
+/// (JMRTD 0.8.11, be9b4459).
 /// </summary>
 public abstract class AdditionalDetailDataGroup : DataGroup
 {
@@ -40,7 +33,7 @@ public abstract class AdditionalDetailDataGroup : DataGroup
     public const int COUNT_TAG = 0x02;
 
     protected AdditionalDetailDataGroup(int tag)
-        : base(LDSFileTags.EF_DG11_TAG)
+        : base(tag)
     {
     }
 

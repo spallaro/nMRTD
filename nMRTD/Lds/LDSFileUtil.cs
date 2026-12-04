@@ -22,9 +22,9 @@ namespace nMRTD.Lds;
 /// <remarks>
 /// Java's <c>getLDSFile(short, InputStream)</c> dispatches (by reflection-free switch, matching
 /// porting-conventions.md's "no reflection" rule already) across all EF_DG1-EF_DG16 types. Java itself has
-/// no dedicated file type for DG8/DG9/DG10/DG13/DG16 (there is no <c>DG8File</c>/etc. in JMRTD at all --
-/// those data groups have no ICAO-standardized parseable content), so those branches below throw
-/// <see cref="NotSupportedException"/> matching upstream exactly, not as a porting gap.
+/// no dedicated file type for DG8/DG9/DG10 (there is no <c>DG8File</c>/etc. in JMRTD at all), so those
+/// branches below throw <see cref="NotSupportedException"/> matching upstream exactly, not as a porting gap.
+/// DG13 and DG16 are supported since JMRTD 0.8.11 (be9b4459).
 /// <c>FidToSfi</c> is the one member here with a load-bearing exact name/type: the already-committed
 /// <c>DefaultFileSystem.cs</c> references <c>Lds.LDSFileUtil.FidToSfi</c> as an
 /// <c>IReadOnlyDictionary&lt;short, byte&gt;</c>. <c>PassportService.EF_*</c>/<c>SFI_*</c> below are
@@ -71,13 +71,13 @@ public static class LDSFileUtil
             case PassportService.EF_DG12:
                 return new DG12File(inputStream);
             case PassportService.EF_DG13:
-                throw new NotSupportedException("DG13 files are not yet supported");
+                return new DG13File(inputStream);
             case PassportService.EF_DG14:
                 return new DG14File(inputStream);
             case PassportService.EF_DG15:
                 return new DG15File(inputStream);
             case PassportService.EF_DG16:
-                throw new NotSupportedException("DG16 files are not yet supported");
+                return new DG16File(inputStream);
             case PassportService.EF_SOD:
                 return new SODFile(inputStream);
             case PassportService.EF_CVCA:
@@ -120,9 +120,13 @@ public static class LDSFileUtil
 
     public static DG12File GetDG12File(Stream inputStream) => new(inputStream);
 
+    public static DG13File GetDG13File(Stream inputStream) => new(inputStream);
+
     public static DG14File GetDG14File(Stream inputStream) => new(inputStream);
 
     public static DG15File GetDG15File(Stream inputStream) => new(inputStream);
+
+    public static DG16File GetDG16File(Stream inputStream) => new(inputStream);
 
     public static SODFile GetSODFile(Stream inputStream) => new(inputStream);
 

@@ -60,8 +60,6 @@ public class LdsFileTableTests
     [InlineData(PassportService.EF_DG8)]
     [InlineData(PassportService.EF_DG9)]
     [InlineData(PassportService.EF_DG10)]
-    [InlineData(PassportService.EF_DG13)]
-    [InlineData(PassportService.EF_DG16)]
     public void DataGroupsWithoutAParserAreReportedAsUnsupported(short fid) =>
         Assert.Throws<NotSupportedException>(() => LDSFileUtil.GetLDSFile(fid, new MemoryStream([0x00])));
 
@@ -82,8 +80,10 @@ public class LdsFileTableTests
         { PassportService.EF_DG7, typeof(DG7File) },
         { PassportService.EF_DG11, typeof(DG11File) },
         { PassportService.EF_DG12, typeof(DG12File) },
+        { PassportService.EF_DG13, typeof(DG13File) },
         { PassportService.EF_DG14, typeof(DG14File) },
         { PassportService.EF_DG15, typeof(DG15File) },
+        { PassportService.EF_DG16, typeof(DG16File) },
         { PassportService.EF_SOD, typeof(SODFile) },
         { PassportService.EF_CVCA, typeof(CVCAFile) },
     };
@@ -117,8 +117,10 @@ public class LdsFileTableTests
             PassportService.EF_DG7 => LDSFileUtil.GetDG7File,
             PassportService.EF_DG11 => LDSFileUtil.GetDG11File,
             PassportService.EF_DG12 => LDSFileUtil.GetDG12File,
+            PassportService.EF_DG13 => LDSFileUtil.GetDG13File,
             PassportService.EF_DG14 => LDSFileUtil.GetDG14File,
             PassportService.EF_DG15 => LDSFileUtil.GetDG15File,
+            PassportService.EF_DG16 => LDSFileUtil.GetDG16File,
             PassportService.EF_SOD => LDSFileUtil.GetSODFile,
             _ => LDSFileUtil.GetCVCAFile,
         };
@@ -165,8 +167,10 @@ public class LdsFileTableTests
         PassportService.EF_DG7 => Jmrtd.Lds.Icao.DG7FileTest.CreateTestObject().GetEncoded()!,
         PassportService.EF_DG11 => Jmrtd.Lds.Icao.DG11FileTest.CreateTestObject().GetEncoded()!,
         PassportService.EF_DG12 => Jmrtd.Lds.Icao.DG12FileTest.CreateTestObject().GetEncoded()!,
+        PassportService.EF_DG13 => new DG13File([0x5F, 0x01, 0x01, 0x41]).GetEncoded()!,
         PassportService.EF_DG14 => new DG14File([new TerminalAuthenticationInfo()]).GetEncoded()!,
         PassportService.EF_DG15 => Jmrtd.Lds.Icao.DG15FileTest.CreateTestObject().GetEncoded()!,
+        PassportService.EF_DG16 => new DG16File([new DG16File.PersonToNotify("20020101", "SMITH<<CHARLES<R", null, null)]).GetEncoded()!,
         PassportService.EF_SOD => Jmrtd.Lds.SODFileTest.CreateTestObject("SHA-256", "SHA256WithRSA").GetEncoded()!,
         _ => new CVCAFile(PassportService.EF_CVCA, "NLCVCA00001").GetEncoded()!,
     };

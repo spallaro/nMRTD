@@ -132,9 +132,6 @@ public class DG11File : AdditionalDetailDataGroup
 
     /* Accessors below. */
 
-    /// <summary>Returns the DG11 tag. Overrides the base, as in JMRTD.</summary>
-    public override int GetTag() => LDSFileTags.EF_DG11_TAG;
-
     /// <summary>Returns the list of tags of fields actually present.</summary>
     public override List<int> GetTagPresenceList()
     {
