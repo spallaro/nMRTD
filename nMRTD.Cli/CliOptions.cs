@@ -40,6 +40,9 @@ public sealed class CliOptions
 
     public string? Reader { get; private set; }
 
+    /// <summary>Wait for a reader and a document instead of failing when there is none (<c>--wait</c>).</summary>
+    public bool Wait { get; private set; }
+
     public string? CscaPath { get; private set; }
 
     public bool SkipPassiveAuthentication { get; private set; }
@@ -128,6 +131,9 @@ public sealed class CliOptions
                         break;
                     case "--reader":
                         options.Reader = Value();
+                        break;
+                    case "--wait":
+                        options.Wait = true;
                         break;
                     case "--csca":
                         options.CscaPath = Value();

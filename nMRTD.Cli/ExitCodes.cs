@@ -44,6 +44,9 @@ public static class ExitCodes
     /// <summary>The connection to the card could not be opened (no card on the reader, for example).</summary>
     public const int CardNotConnected = -11;
 
+    /// <summary>The wait for a reader and a document (<c>--wait</c>) was stopped with Ctrl+C.</summary>
+    public const int WaitCancelled = -12;
+
     // ---- Access control ----
 
     /// <summary>PACE is needed (<c>--pace</c>, or a CAN) but the document does not offer it.</summary>

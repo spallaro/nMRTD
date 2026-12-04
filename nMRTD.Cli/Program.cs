@@ -67,27 +67,66 @@ static int Run(string[] args)
         log.WriteLine($"Loaded {trustStore.Certificates.Count} trusted CSCA certificate(s) and {trustStore.Crls.Count} certificate revocation list(s) from {options.CscaPath}.");
     }
 
-    // Find the reader first, to tell "no reader" from "no card".
-    string[] readers;
-    try
+    string readerName;
+    if (options.Wait)
     {
-        readers = PcscCardService.GetReaderNames();
+        // Wait for a reader and a document; the messages go to stderr, as stdout carries the result alone.
+        using var cancellation = new CancellationTokenSource();
+        ConsoleCancelEventHandler onCancel = (_, e) =>
+        {
+            // Let the wait end cleanly instead of killing the process in the middle of a PC/SC call.
+            e.Cancel = true;
+            cancellation.Cancel();
+        };
+        Console.CancelKeyPress += onCancel;
+        try
+        {
+            readerName = PcscReaders.WaitForCard(options.Reader, state => Console.Error.WriteLine(state switch
+            {
+                ReaderWaitState.NoReader => options.Reader is null
+                    ? "Waiting for a PC/SC reader to be connected... (Ctrl+C to stop)"
+                    : $"Waiting for the reader \"{options.Reader}\" to be connected... (Ctrl+C to stop)",
+                _ => "Place the document on the reader... (Ctrl+C to stop)",
+            }), cancellation.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            return Fail(options, ExitCodes.WaitCancelled, "The wait for the document was stopped.");
+        }
+        catch (CardServiceException e)
+        {
+            return Fail(options, ExitCodes.ReaderNotFound, e.Message);
+        }
+        finally
+        {
+            Console.CancelKeyPress -= onCancel;
+        }
     }
-    catch (CardServiceException e)
+    else
     {
-        return Fail(options, ExitCodes.ReaderNotFound, $"PC/SC readers could not be listed: {e.Message}");
-    }
-    if (readers.Length == 0)
-    {
-        return Fail(options, ExitCodes.ReaderNotFound, "No PC/SC reader found.");
-    }
-    if (options.Reader != null && !readers.Contains(options.Reader))
-    {
-        return Fail(options, ExitCodes.ReaderNotFound, $"Reader \"{options.Reader}\" not found (see --list-readers).");
+        // Find the reader first, to tell "no reader" from "no card".
+        string[] readers;
+        try
+        {
+            readers = PcscCardService.GetReaderNames();
+        }
+        catch (CardServiceException e)
+        {
+            return Fail(options, ExitCodes.ReaderNotFound, $"PC/SC readers could not be listed: {e.Message}");
+        }
+        if (readers.Length == 0)
+        {
+            return Fail(options, ExitCodes.ReaderNotFound, "No PC/SC reader found.");
+        }
+        if (options.Reader != null && !readers.Contains(options.Reader))
+        {
+            return Fail(options, ExitCodes.ReaderNotFound, $"Reader \"{options.Reader}\" not found (see --list-readers).");
+        }
+        readerName = options.Reader ?? readers[0];
     }
 
     var passportService = new PassportService(
-        new PcscCardService(options.Reader),
+        new PcscCardService(readerName),
         PassportService.NormalMaxTransceiveLength,
         PassportService.DefaultMaxBlocksize,
         isSfiEnabled: true,
@@ -98,10 +137,10 @@ static int Run(string[] args)
     }
 
     var reader = new DocumentReader(passportService, log) { TrustStore = trustStore };
-    reader.Report.Environment.Reader = options.Reader ?? readers[0];
+    reader.Report.Environment.Reader = readerName;
     try
     {
-        log.WriteLine($"Opening the card on {options.Reader ?? readers[0]}...");
+        log.WriteLine($"Opening the card on {readerName}...");
         try
         {
             passportService.Open();
@@ -198,7 +237,10 @@ static void PrintUsage()
           --doe <yyMMdd>                 Date of expiry (MRZ access key)
           --pace                         Use PACE only (default: PACE, or BAC if the document has no PACE)
           --bac                          Use BAC only (needs the MRZ access key)
-          --reader <name>                PC/SC reader to use (default: the first one found)
+          --reader <name>                PC/SC reader to use (default: the first one found; with --wait,
+                                         the first one with a document)
+          --wait                         Wait for a reader and a document on it, instead of failing
+                                         (Ctrl+C stops the wait)
           --list-readers                 List the PC/SC readers and exit
 
         Checks:
@@ -219,7 +261,7 @@ static void PrintUsage()
 
         Exit codes: 0 read and every check passed; negative for each problem:
           -1 invalid arguments, -2 missing access key, -3 CSCA certificates not loaded,
-          -10 reader not found, -11 card not connected,
+          -10 reader not found, -11 card not connected, -12 wait stopped,
           -20 PACE not available, -21 PACE failed, -22 BAC failed,
           -30 communication error, -31 unexpected error,
           -40 data group hash mismatch, -41 invalid EF.SOD signature, -42 Document Signer not trusted,

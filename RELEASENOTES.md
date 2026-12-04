@@ -3,6 +3,20 @@
 nMRTD has its own version numbers, independent of JMRTD's; each release says which JMRTD and SCUBA
 code it is based on.
 
+## Unreleased
+
+Based on JMRTD 0.8.11 (`80dbf335`) and SCUBA 0.1.2.
+
+### Added
+
+- **`PcscReaders` waits for the document**: `WaitForCard()` waits for a reader to be connected and a
+  document to be placed on it, and returns the name of the reader, to pass to `PcscCardService`;
+  `WaitForCardMatching()` chooses the readers with a filter, `WaitForRemoval()` waits for the document to
+  be taken away, and `List()` lists the readers. A callback reports whether it is waiting for a reader or
+  for a document, and a `CancellationToken` stops the wait. The same API as nNIS.
+- **The command-line tool waits for the document with `--wait`**, instead of ending with `-10` (no
+  reader) or `-11` (no card). Ctrl+C stops the wait with the new exit code `-12`.
+
 ## 0.9.0-alpha.2 (2026-12-04)
 
 Based on JMRTD 0.8.11 (`80dbf335`) and SCUBA 0.1.2.

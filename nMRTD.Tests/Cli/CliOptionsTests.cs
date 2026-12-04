@@ -16,14 +16,14 @@ public class CliOptionsTests
         Assert.Equal(OutputFormat.Text, options!.Format);
         Assert.Equal(AccessMode.Auto, options.AccessMode);
         Assert.Equal(AccessKeyMode.Mrz, options.Credentials.Mode);
-        Assert.False(options.Verbose || options.IncludeInformation || options.IncludeRaw || options.Share || options.SkipPassiveAuthentication);
+        Assert.False(options.Verbose || options.IncludeInformation || options.IncludeRaw || options.Share || options.SkipPassiveAuthentication || options.Wait);
     }
 
     [Fact]
     public void EveryOption()
     {
         (CliOptions? options, _) = CliOptions.Parse(["--can", "123456", "--pace", "--output-xml", "--include-information",
-            "--share", "--verbose", "--reader", "My Reader", "--csca", "csca.pem"]);
+            "--share", "--verbose", "--reader", "My Reader", "--wait", "--csca", "csca.pem"]);
 
         Assert.Equal(OutputFormat.Xml, options!.Format);
         Assert.Equal(AccessMode.Pace, options.AccessMode);
@@ -32,6 +32,7 @@ public class CliOptionsTests
         Assert.Equal(new OutputOptions(IncludeInformation: true, IncludeRaw: false, Share: true), options.Output);
         Assert.True(options.Verbose);
         Assert.Equal("My Reader", options.Reader);
+        Assert.True(options.Wait);
         Assert.Equal("csca.pem", options.CscaPath);
     }
 

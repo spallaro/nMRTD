@@ -87,7 +87,8 @@ The access key is always given on the command line: the tool never prompts.
 | `--doe <yyMMdd>` | Date of expiry of the document (MRZ access key). |
 | `--pace` | Use PACE only: fail if the document does not offer it. |
 | `--bac` | Use BAC only, even if the document offers PACE. Needs the MRZ access key. |
-| `--reader <name>` | PC/SC reader to use (default: the first one found). |
+| `--reader <name>` | PC/SC reader to use (default: the first one found; with `--wait`, the first one with a document). |
+| `--wait` | Wait for a reader to be connected and a document to be placed on it, instead of ending with `-10` or `-11`. The messages go to stderr; Ctrl+C stops the wait with `-12`. |
 | `--list-readers` | List the PC/SC readers and exit. |
 | `--csca <path>` | Trusted CSCA certificates: a `.cer`, `.crt`, `.der` or `.pem` file (DER or PEM, one or more certificates), an ICAO master list (`.ml`), or a folder of them. |
 | `--skip-passive-authentication` | Do not read EF.SOD: no data group hash and no signature is checked. |
@@ -259,6 +260,7 @@ The result lists every failed security check with its code (`failedChecks`):
 | `-3` | The `--csca` certificates could not be loaded (missing path, or no readable certificate). |
 | `-10` | No PC/SC reader found, or the `--reader` name is not one of them. |
 | `-11` | The card could not be connected (no card on the reader, or it was removed). |
+| `-12` | The wait for a reader and a document (`--wait`) was stopped with Ctrl+C. |
 | `-20` | PACE is not available: `--pace` or a CAN on a document without PACE. |
 | `-21` | PACE failed (wrong access key, or the chip rejected it). |
 | `-22` | BAC failed (wrong access key, or the chip rejected it). |
@@ -653,7 +655,7 @@ without reflection).
 |---|---|
 | Exit code `-10`, "No PC/SC reader found" | The reader is not connected or the PC/SC service is not running (`pcscd` on Linux/macOS). |
 | Exit code `-10`, "Reader ... not found" | Check the name with `--list-readers` and pass it to `--reader` exactly. |
-| Exit code `-11` | No card on the reader, or not in the field: place it and run again. |
+| Exit code `-11` | No card on the reader, or not in the field: place it and run again, or run with `--wait`. |
 | Exit code `-20` | The document has no PACE (for example older passports): use the MRZ access key without `--pace`. |
 | Exit code `-21` or `-22` | Check the access key: the document number without check digit, dates as yyMMdd. |
 | Exit code `-21`, "the document refused MSE:Set AT" | The document does not take this kind of access key for PACE: some passports take only the MRZ, not a CAN. |
