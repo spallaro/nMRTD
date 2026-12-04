@@ -55,11 +55,14 @@ public static class PcscReaders
     /// The names of the connected readers. Empty if there is none, or if the smart card service is not running.
     /// </summary>
     /// <exception cref="CardServiceException">The PC/SC subsystem failed in another way.</exception>
-    public static IReadOnlyList<string> List()
+    public static IReadOnlyList<string> List() => List(ContextFactory.Instance);
+
+    /// <summary><see cref="List()"/> with the given PC/SC context factory (for tests).</summary>
+    internal static IReadOnlyList<string> List(IContextFactory contextFactory)
     {
         try
         {
-            using ISCardContext context = ContextFactory.Instance.Establish(SCardScope.System);
+            using ISCardContext context = contextFactory.Establish(SCardScope.System);
             return context.GetReaders() ?? [];
         }
         catch (PCSCException ex) when (IsNoReader(ex.SCardError))
@@ -105,7 +108,16 @@ public static class PcscReaders
     public static string WaitForCardMatching(
         Func<string, bool>? readerFilter,
         Action<ReaderWaitState>? onStateChanged = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) =>
+        WaitForCardMatching(ContextFactory.Instance, readerFilter, onStateChanged, cancellationToken);
+
+    /// <summary><see cref="WaitForCardMatching(Func{string, bool}?, Action{ReaderWaitState}?, CancellationToken)"/>
+    /// with the given PC/SC context factory (for tests).</summary>
+    internal static string WaitForCardMatching(
+        IContextFactory contextFactory,
+        Func<string, bool>? readerFilter,
+        Action<ReaderWaitState>? onStateChanged,
+        CancellationToken cancellationToken)
     {
         ReaderWaitState? reported = null;
         void Report(ReaderWaitState state)
@@ -121,7 +133,7 @@ public static class PcscReaders
         {
             cancellationToken.ThrowIfCancellationRequested();
 
-            string[] readers = Watched(readerFilter);
+            string[] readers = Watched(contextFactory, readerFilter);
             if (readers.Length == 0)
             {
                 Report(ReaderWaitState.NoReader);
@@ -130,7 +142,7 @@ public static class PcscReaders
             }
 
             Report(ReaderWaitState.WaitingForCard);
-            string? found = WaitForChange(readers, IsCardReady, cancellationToken);
+            string? found = WaitForChange(contextFactory, readers, IsCardReady, cancellationToken);
             if (found is not null)
             {
                 return found;
@@ -145,17 +157,22 @@ public static class PcscReaders
     /// <param name="readerName">The reader to watch.</param>
     /// <param name="cancellationToken">Stops the wait with <see cref="OperationCanceledException"/>.</param>
     /// <exception cref="CardServiceException">The smart card service could not be reached.</exception>
-    public static void WaitForRemoval(string readerName, CancellationToken cancellationToken = default)
+    public static void WaitForRemoval(string readerName, CancellationToken cancellationToken = default) =>
+        WaitForRemoval(ContextFactory.Instance, readerName, cancellationToken);
+
+    /// <summary><see cref="WaitForRemoval(string, CancellationToken)"/> with the given PC/SC context factory (for
+    /// tests).</summary>
+    internal static void WaitForRemoval(IContextFactory contextFactory, string readerName, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(readerName);
         while (true)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (Watched(name => string.Equals(name, readerName, StringComparison.Ordinal)).Length == 0)
+            if (Watched(contextFactory, name => string.Equals(name, readerName, StringComparison.Ordinal)).Length == 0)
             {
                 return;
             }
-            if (WaitForChange([readerName], state => !state.HasFlag(SCRState.Present), cancellationToken) is not null)
+            if (WaitForChange(contextFactory, [readerName], state => !state.HasFlag(SCRState.Present), cancellationToken) is not null)
             {
                 return;
             }
@@ -163,8 +180,8 @@ public static class PcscReaders
     }
 
     /// <summary>The connected readers to watch: all, or those the filter chooses.</summary>
-    private static string[] Watched(Func<string, bool>? readerFilter) =>
-        readerFilter is null ? [.. List()] : [.. List().Where(readerFilter)];
+    private static string[] Watched(IContextFactory contextFactory, Func<string, bool>? readerFilter) =>
+        readerFilter is null ? [.. List(contextFactory)] : [.. List(contextFactory).Where(readerFilter)];
 
     /// <summary>A card is on the reader and answered the reset; not muted, not held exclusively by another program.</summary>
     private static bool IsCardReady(SCRState state) =>
@@ -175,12 +192,13 @@ public static class PcscReaders
     /// reader whose state satisfies <paramref name="condition"/>, or <see langword="null"/> if none does (timeout, or
     /// the readers changed: the caller lists them again).
     /// </summary>
-    private static string? WaitForChange(string[] readers, Func<SCRState, bool> condition, CancellationToken cancellationToken)
+    private static string? WaitForChange(
+        IContextFactory contextFactory, string[] readers, Func<SCRState, bool> condition, CancellationToken cancellationToken)
     {
         ISCardContext context;
         try
         {
-            context = ContextFactory.Instance.Establish(SCardScope.System);
+            context = contextFactory.Establish(SCardScope.System);
         }
         catch (PCSCException ex) when (IsNoReader(ex.SCardError))
         {
