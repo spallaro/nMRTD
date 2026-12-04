@@ -312,19 +312,11 @@ public abstract class SecureMessagingWrapper : IApduWrapper
         resultStream.Write(do8E);
         byte[] data2 = resultStream.ToArray();
 
-        // The requested response is 0x00 or 0x0000, depending on whether extended length is needed.
-        if (le <= 256 && data2.Length <= 255)
-        {
-            return new CommandApdu(maskedHeader[0], maskedHeader[1], maskedHeader[2], maskedHeader[3], data2, 256);
-        }
-
-        if (le > 256 || data2.Length > 255)
-        {
-            return new CommandApdu(maskedHeader[0], maskedHeader[1], maskedHeader[2], maskedHeader[3], data2, 65536);
-        }
-
-        // Not sure if this case ever occurs, but this is consistent with previous behavior.
-        return new CommandApdu(maskedHeader[0], maskedHeader[1], maskedHeader[2], maskedHeader[3], data2, MaxTransceiveLength);
+        // The Le of the protected command is 0x00, or 0x0000 if extended length is needed (Doc 9303-11, 9.8.4,
+        // Figure 5). The actual Le is in DO'97'. The branch that used the maximum transceive length could not be
+        // reached (JMRTD 0.8.11, 15420403).
+        bool isExtended = le > 256 || data2.Length > 255;
+        return new CommandApdu(maskedHeader[0], maskedHeader[1], maskedHeader[2], maskedHeader[3], data2, isExtended ? 65536 : 256);
     }
 
     /// <summary>Unwraps a response APDU sent by the ICC. Based on Section E.3 of TR-PKI, especially the examples.</summary>
