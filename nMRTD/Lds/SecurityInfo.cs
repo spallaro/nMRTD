@@ -193,8 +193,17 @@ public abstract class SecurityInfo : AbstractLDSInfo
             {
                 SubjectPublicKeyInfo subjectPublicKeyInfo = SubjectPublicKeyInfo.GetInstance(requiredData);
                 // Util.ToPublicKey also decodes keys with standardized domain parameters (Doc 9303-11, 9.5.1), as in
-                // JMRTD 0.8.10 (d2b9471c); a key it cannot decode still throws, from PublicKeyFactory.
-                var publicKey = Util.ToPublicKey(subjectPublicKeyInfo) ?? PublicKeyFactory.CreateKey(subjectPublicKeyInfo);
+                // JMRTD 0.8.10 (d2b9471c), and rejects EC keys with a cofactor that is not positive (JMRTD 0.8.11,
+                // 7d8089df); a key it cannot decode still throws, from PublicKeyFactory or here.
+                Org.BouncyCastle.Crypto.AsymmetricKeyParameter? publicKey = Util.ToPublicKey(subjectPublicKeyInfo);
+                if (publicKey == null)
+                {
+                    publicKey = PublicKeyFactory.CreateKey(subjectPublicKeyInfo);
+                    if (publicKey is Org.BouncyCastle.Crypto.Parameters.ECPublicKeyParameters)
+                    {
+                        throw new ArgumentException("Invalid EC domain parameters in the chip authentication public key");
+                    }
+                }
                 if (optionalData == null)
                 {
                     return new ChipAuthenticationPublicKeyInfo(oid, publicKey);

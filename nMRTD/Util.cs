@@ -825,7 +825,8 @@ public static class Util
             {
                 return ToPublicKeyWithStandardizedDomainParameters(subjectPublicKeyInfo);
             }
-            return PublicKeyFactory.CreateKey(subjectPublicKeyInfo);
+            AsymmetricKeyParameter publicKey = PublicKeyFactory.CreateKey(subjectPublicKeyInfo);
+            return publicKey is ECPublicKeyParameters ecPublicKey ? WithCofactor(ecPublicKey) : publicKey;
         }
         catch (Exception)
         {
@@ -833,6 +834,29 @@ public static class Util
              * (see AbstractLDSFile.cs). */
             return null;
         }
+    }
+
+    /// <summary>
+    /// Returns an EC public key whose domain parameters have a cofactor. ADAPTATION: the cofactor is optional in
+    /// explicit EC domain parameters (X9.62, TR-03111); Bouncy Castle for .NET then leaves it <see langword="null"/>,
+    /// and ECDH fails with a <see cref="NullReferenceException"/>, while JMRTD's tests expect such a key to work
+    /// (JMRTD 0.8.11, 7d8089df). The missing cofactor is computed from the field size and the order: by Hasse's
+    /// theorem the number of points is within <c>2√q</c> of <c>q + 1</c>, and the order of a valid curve is greater
+    /// than <c>4√q</c>, so <c>(q + 1) / n</c> rounded is the cofactor. A cofactor that is not positive (as 0, not valid
+    /// X9.62) is rejected, as by JMRTD.
+    /// </summary>
+    /// <exception cref="ArgumentException">if the cofactor is not positive</exception>
+    private static ECPublicKeyParameters WithCofactor(ECPublicKeyParameters publicKey)
+    {
+        ECDomainParameters parameters = publicKey.Parameters;
+        if (parameters.H != null)
+        {
+            return parameters.H.SignValue > 0 ? publicKey : throw new ArgumentException($"Invalid cofactor {parameters.H}");
+        }
+        BigInteger n = parameters.N;
+        BigInteger cofactor = parameters.Curve.Field.Characteristic.Add(BigInteger.One).Add(n.ShiftRight(1)).Divide(n);
+        var withCofactor = new ECDomainParameters(parameters.Curve, parameters.G, n, cofactor, parameters.GetSeed());
+        return new ECPublicKeyParameters(publicKey.Q, withCofactor);
     }
 
     /// <summary>Doc 9303-11, 9.5.1: <c>standardizedDomainParameters</c>, <c>bsi-de algorithms(1) 2</c>.</summary>
