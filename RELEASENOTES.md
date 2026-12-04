@@ -5,7 +5,7 @@ code it is based on.
 
 ## Unreleased
 
-Based on JMRTD 0.8.11-SNAPSHOT (`bb62243e`) and SCUBA 0.1.1.
+Based on JMRTD 0.8.11 (`80dbf335`) and SCUBA 0.1.2.
 
 ### Added
 
@@ -13,8 +13,43 @@ Based on JMRTD 0.8.11-SNAPSHOT (`bb62243e`) and SCUBA 0.1.1.
   it is contactless, its ISO/IEC 14443 type (A or B) and UID, the historical bytes of the ATR, the
   data objects in them and the card capabilities (command chaining, extended length APDUs, logical
   channels). `--share` leaves out the UID.
+- **EF.ATR/INFO**: `ATRInfoFile` and `PassportService.ReadATRInfo()`, what the chip announces about
+  itself in the master file (Doc 9303 Part 10, 3.11.1), such as the maximum APDU lengths.
+- **EF.DIR**: `EFDIRFile` and `PassportService.ReadEFDIR()`, the applications on the chip (Doc 9303
+  Part 10, 3.11.2), with the identifiers of the LDS1 and LDS2 applications. **`EFDIRInfo`**
+  (`id-EFDIR`), the signed copy of EF.DIR in EF.CardSecurity, is recognized instead of being
+  skipped as unknown; compare it with the EF.DIR read from the master file.
+- **`PassportService.ReadMasterFileBytes(fid)`** reads any file of the master file, such as
+  EF.CardSecurity after PACE, and returns `null` if the chip doesn't have it or doesn't allow
+  reading it. It throws `InvalidOperationException` once the eMRTD application is selected, where
+  the same file identifier `011D` is EF.SOD.
+- **`DG13File`** (optional details, kept as the issuer-defined bytes) and **`DG16File`** (persons
+  to notify, with `PersonToNotify`). `LDSFileUtil.GetLDSFile()` returns them instead of throwing
+  `NotSupportedException`; new `GetDG13File()` and `GetDG16File()`.
+- In `nMRTD.SmartCards` (SCUBA 0.1.2): **`ApplicationTemplate`** and **`ApplicationDirectory`**
+  (ISO/IEC 7816-4, 12.2.1), `TlvUtil.GetTag()`, `GetTagNumber()`, `GetTagClass()` and
+  `IsPrimitive()`, and more `Iso7816` tag and status word constants.
+
+### Changed
+
+- **The secure messaging set up by access control also protects the commands on the master
+  file**: `PassportService` gives the wrapper to the file system of the master file too, as JMRTD
+  0.8.11 does. Before, files of the master file read after BAC or PACE were read in plain.
+- Files without an outer tag (EF.ATR/INFO, EF.DIR) are read until the end of the file, as the
+  Supplement to Doc 9303 describes: a short block, `6CXX` (read again with the length the chip
+  gives), or at a block boundary an empty block, `6282`, `6BXX` or `6A86`.
 
 ### Fixed
+
+- **Chip Authentication with DH failed, or used a needlessly short private value, when the chip's
+  parameters have a private value length `l` that can't be used for the terminal's key** (JMRTD
+  0.8.11). `l` describes the chip's private key, not the terminal's: Italian DG14s have `l = 1024`
+  and `l = 152`, and some documents encode the X9.42 `q` where `l` goes. The terminal's key pair is
+  now generated without `l`; the shared secret is the same.
+- **Chip Authentication with ECDH failed when the chip's explicit EC domain parameters leave out
+  the optional cofactor** (found by the tests of JMRTD 0.8.11; Bouncy Castle for .NET leaves it
+  empty, Java's does not). The cofactor is now computed from the curve. A cofactor of 0, not valid
+  X9.62, is rejected, as by JMRTD.
 
 - **`PcscCardService` takes a card for Type B only if its pseudo-ATR has the 8 historical bytes of a
   Type B card** (SCUBA 0.1.2). A REINER SCT cyberJack reports that it cannot return the historical
