@@ -14,9 +14,10 @@
 namespace nMRTD.SmartCards;
 
 /// <summary>
-/// Port of <c>net.sf.scuba.smartcards.DataObjects</c> (SCUBA 0.1.1, 6929330): BER-TLV helpers for the ISO/IEC 7816-4
-/// interindustry data object classes (<see cref="AtrInfo"/>, <see cref="CardServiceData"/>,
-/// <see cref="CardCapabilities"/>, <see cref="ExtendedLengthInfo"/>).
+/// Port of <c>net.sf.scuba.smartcards.DataObjects</c> (SCUBA 0.1.1, 6929330; 0.1.2, 4e1409c): BER-TLV helpers for the
+/// ISO/IEC 7816-4 interindustry data object classes (<see cref="AtrInfo"/>, <see cref="CardServiceData"/>,
+/// <see cref="CardCapabilities"/>, <see cref="ExtendedLengthInfo"/>, <see cref="ApplicationTemplate"/>,
+/// <see cref="ApplicationDirectory"/>).
 /// </summary>
 internal static class DataObjects
 {
@@ -93,6 +94,40 @@ internal static class DataObjects
             throw new IOException($"{remaining} bytes after the data object");
         }
         return value;
+    }
+
+    /// <summary>Encodes data objects, in order, without padding.</summary>
+    internal static byte[] Encode(IEnumerable<DataObject> dataObjects)
+    {
+        using var output = new MemoryStream();
+        foreach (DataObject dataObject in dataObjects)
+        {
+            byte[] encoded = TlvUtil.WrapDO(dataObject.Tag, dataObject.Value);
+            output.Write(encoded, 0, encoded.Length);
+        }
+        return output.ToArray();
+    }
+
+    /// <summary>Returns the value (not a copy) of the first data object with the tag, or null.</summary>
+    internal static byte[]? Find(IEnumerable<DataObject> dataObjects, int tag) =>
+        dataObjects.FirstOrDefault(dataObject => dataObject.Tag == tag)?.Value;
+
+    /// <summary>Returns copies of the values of all data objects with the tag, in order.</summary>
+    internal static List<byte[]> FindAll(IEnumerable<DataObject> dataObjects, int tag) =>
+        [.. dataObjects.Where(dataObject => dataObject.Tag == tag).Select(dataObject => (byte[])dataObject.Value.Clone())];
+
+    /// <summary>Returns the tags, each once, in the order of their first occurrence.</summary>
+    internal static int[] GetTags(IEnumerable<DataObject> dataObjects)
+    {
+        var tags = new List<int>();
+        foreach (DataObject dataObject in dataObjects)
+        {
+            if (!tags.Contains(dataObject.Tag))
+            {
+                tags.Add(dataObject.Tag);
+            }
+        }
+        return [.. tags];
     }
 
     private static bool IsPadding(byte b) => b is 0x00 or 0xFF;

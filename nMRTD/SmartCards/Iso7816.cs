@@ -66,6 +66,32 @@ public static class Iso7816
     /// EF.ATR/INFO or in the FMD of an application, never in the historical bytes.</summary>
     public const int TagExtendedLengthInfo = 0x7F66;
 
+    // Application templates and EF.DIR (SCUBA 0.1.2, 4e1409c).
+
+    /// <summary>Application label.</summary>
+    public const int TagApplicationLabel = 0x50;
+
+    /// <summary>File reference: a file identifier or a path of the application's DF.</summary>
+    public const int TagFileReference = 0x51;
+
+    /// <summary>Command APDU to select the application.</summary>
+    public const int TagCommandApdu = 0x52;
+
+    /// <summary>Discretionary data.</summary>
+    public const int TagDiscretionaryData = 0x53;
+
+    /// <summary>Application template.</summary>
+    public const int TagApplicationTemplate = 0x61;
+
+    /// <summary>Discretionary template.</summary>
+    public const int TagDiscretionaryTemplate = 0x73;
+
+    /// <summary>Coexistent tag allocation scheme.</summary>
+    public const int TagCoexistentTagAllocationScheme = 0x79;
+
+    /// <summary>Uniform resource locator.</summary>
+    public const int TagUniformResourceLocator = 0x5F50;
+
     /// <summary>File identifier of EF.DIR, in the MF.</summary>
     public const short EfDir = 0x2F00;
 

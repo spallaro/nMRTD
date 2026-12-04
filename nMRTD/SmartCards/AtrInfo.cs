@@ -152,18 +152,7 @@ public sealed class AtrInfo : IEquatable<AtrInfo>
     /// Returns the tags of the data objects, each once, in the order of their first occurrence. Data objects from the
     /// historical bytes have their BER-TLV tags (<c>4n</c> for compact header <c>nY</c>).
     /// </summary>
-    public int[] GetTags()
-    {
-        var tags = new List<int>();
-        foreach (DataObjects.DataObject dataObject in _dataObjects)
-        {
-            if (!tags.Contains(dataObject.Tag))
-            {
-                tags.Add(dataObject.Tag);
-            }
-        }
-        return [.. tags];
-    }
+    public int[] GetTags() => DataObjects.GetTags(_dataObjects);
 
     /// <summary>Returns the value of the first data object with the given tag.</summary>
     /// <param name="tag">a BER-TLV tag, for example <c>0x47</c> or <c>0x7F66</c></param>
@@ -173,21 +162,11 @@ public sealed class AtrInfo : IEquatable<AtrInfo>
     /// <summary>Returns the values of all data objects with the given tag.</summary>
     /// <param name="tag">a BER-TLV tag</param>
     /// <returns>copies of the values, in order, empty if there is no such data object</returns>
-    public List<byte[]> GetDataObjects(int tag) =>
-        [.. _dataObjects.Where(dataObject => dataObject.Tag == tag).Select(dataObject => (byte[])dataObject.Value.Clone())];
+    public List<byte[]> GetDataObjects(int tag) => DataObjects.FindAll(_dataObjects, tag);
 
     /// <summary>Encodes the data objects as the content of EF.ATR/INFO, in order, without padding.</summary>
     /// <returns>the BER-TLV encoding</returns>
-    public byte[] ToBerTlv()
-    {
-        using var output = new MemoryStream();
-        foreach (DataObjects.DataObject dataObject in _dataObjects)
-        {
-            byte[] encoded = TlvUtil.WrapDO(dataObject.Tag, dataObject.Value);
-            output.Write(encoded, 0, encoded.Length);
-        }
-        return output.ToArray();
-    }
+    public byte[] ToBerTlv() => DataObjects.Encode(_dataObjects);
 
     /// <summary>
     /// Encodes the data objects as historical bytes, in compact-TLV. With category indicator <c>00</c> the status
@@ -260,7 +239,7 @@ public sealed class AtrInfo : IEquatable<AtrInfo>
         return $"ATRInfo [{historical}data objects {Hex.BytesToHexString(ToBerTlv())}]";
     }
 
-    private byte[]? Find(int tag) => _dataObjects.FirstOrDefault(dataObject => dataObject.Tag == tag)?.Value;
+    private byte[]? Find(int tag) => DataObjects.Find(_dataObjects, tag);
 
     /// <summary>Builds an <see cref="AtrInfo"/> from data objects, in the order added.</summary>
     public sealed class Builder
