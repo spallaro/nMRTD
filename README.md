@@ -37,7 +37,7 @@ It is a from-scratch **C# port of [JMRTD](https://jmrtd.org/)**, the reference J
   - **EAC** (Extended Access Control): Chip Authentication and Terminal Authentication (BSI TR-03110), including Card Verifiable (CV) certificate parsing/building.
   - **Active Authentication**.
   - **Secure Messaging** (DESede and AES) wrapping every subsequent APDU exchange.
-- **LDS (Logical Data Structure) parsing** — EF.COM, EF.SOD, and data groups DG1 through DG16 (MRZ, facial/fingerprint/iris images, additional personal/document details, security infos, and more), plus **Passive Authentication**: verifying each data group's hash and the EF.SOD's CMS/PKCS#7 signature.
+- **LDS (Logical Data Structure) parsing** — EF.COM, EF.SOD, and data groups DG1 to DG7 and DG11 to DG16 (MRZ, facial/fingerprint/iris images, additional personal/document details, security infos, and more), plus **Passive Authentication**: verifying each data group's hash and the EF.SOD's CMS/PKCS#7 signature.
 - **Biometric data models** for both **ISO/IEC 19794** (face/finger/iris, the common case) and the newer **ISO/IEC 39794** standard, wrapped per **CBEFF** (ISO/IEC 7816-11).
 - **Native AOT and trimming friendly**, with no reflection-based dispatch or serialization — built to publish as a self-contained native executable on any of the supported platforms.
 
@@ -48,7 +48,7 @@ It is a from-scratch **C# port of [JMRTD](https://jmrtd.org/)**, the reference J
 `PassportService` is the entry point: it opens the chip, runs the access control protocols and
 reads the files of the document, which the LDS classes then parse and verify. The card access layer
 (`nMRTD.SmartCards`, the port of SCUBA) exchanges the commands with the chip through PC/SC.
-[DOCUMENTATION.md](DOCUMENTATION.md) describes each layer.
+[DOCUMENTATION.md](DOCUMENTATION.md) describes the layers.
 
 ## Installation
 
@@ -156,10 +156,33 @@ For a complete, runnable example covering reader selection, PACE-with-BAC-fallba
 
 ## Documentation
 
-[DOCUMENTATION.md](DOCUMENTATION.md) is the technical documentation: the architecture (card service,
-file system, secure messaging, `PassportService` API), the access control protocols (BAC, PACE, Chip
-and Terminal Authentication, Active Authentication), the LDS data groups and the biometric data
-model, Passive Authentication, and Native AOT and trimming.
+The guide is in the [wiki](https://github.com/spallaro/nMRTD/wiki):
+
+1. [Electronic documents](https://github.com/spallaro/nMRTD/wiki/Electronic-documents): what is in the chip, and what each check proves.
+2. [Readers and documents](https://github.com/spallaro/nMRTD/wiki/Readers-and-documents): listing the readers, waiting for a document, opening it.
+3. [Access control](https://github.com/spallaro/nMRTD/wiki/Access-control): PACE and BAC, with the MRZ or the CAN.
+4. [Reading files](https://github.com/spallaro/nMRTD/wiki/Reading-files): the data groups, the ones that are absent, the files outside the passport application.
+5. [The MRZ](https://github.com/spallaro/nMRTD/wiki/The-MRZ): DG1, names, dates, other ways to get an `MRZInfo`.
+6. [Images and biometrics](https://github.com/spallaro/nMRTD/wiki/Images-and-biometrics): the face in DG2, the displayed images, fingerprints and irises.
+7. [Other data groups](https://github.com/spallaro/nMRTD/wiki/Other-data-groups): additional details, security information, persons to notify.
+8. [Passive Authentication](https://github.com/spallaro/nMRTD/wiki/Passive-Authentication): the hashes, the signature of EF.SOD, the country's certificate.
+9. [Chip and Active Authentication](https://github.com/spallaro/nMRTD/wiki/Chip-and-Active-Authentication): proving that the chip is not a copy.
+10. [Terminal Authentication](https://github.com/spallaro/nMRTD/wiki/Terminal-Authentication): CV certificates, and reading the fingerprints.
+11. [Errors and untrusted data](https://github.com/spallaro/nMRTD/wiki/Errors-and-untrusted-data): the exceptions, and what to do with each.
+12. [Logging](https://github.com/spallaro/nMRTD/wiki/Logging): following the protocols and the APDUs.
+13. [Other channels and tests](https://github.com/spallaro/nMRTD/wiki/Other-channels-and-tests): a document reached without PC/SC, or a simulated one.
+14. [Platforms, AOT and trimming](https://github.com/spallaro/nMRTD/wiki/Platforms,-AOT-and-trimming): the frameworks, the operating systems, Native AOT.
+
+And also:
+
+- [API Reference](https://github.com/spallaro/nMRTD/wiki/API-Reference): the main classes and their members, in tables.
+- [Coming from JMRTD](https://github.com/spallaro/nMRTD/wiki/Coming-from-JMRTD): what has another name, and what is different.
+- [Command-line tool](https://github.com/spallaro/nMRTD/wiki/Command-line-tool): `nMRTD.Cli`, which reads and checks a document.
+- [Building and testing](https://github.com/spallaro/nMRTD/wiki/Building-and-testing): the projects and the tests.
+
+The wiki describes the latest version; the changes of each version are in the [release notes](RELEASENOTES.md).
+For those who work on the library, [DOCUMENTATION.md](DOCUMENTATION.md) describes how it is built and how it was
+ported from JMRTD. To report a security problem, see [SECURITY.md](SECURITY.md).
 
 ## Command-line tool (nMRTD.Cli)
 

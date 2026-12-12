@@ -20,8 +20,8 @@ that the data is genuine and that the chip is not a copy.
   Verifiable certificates.
 * **Active Authentication**, to prove that the chip is not a copy.
 * **Passive Authentication**: the data group hashes and the EF.SOD signature (CMS), with RSA, RSASSA-PSS and ECDSA.
-* **Data groups**: EF.COM, EF.SOD, EF.CardAccess, EF.CardSecurity and DG1 to DG16 (MRZ, face, fingerprints, iris,
-  personal and document details, security infos).
+* **Data groups**: EF.COM, EF.SOD, EF.CardAccess, EF.CardSecurity, DG1 to DG7 and DG11 to DG16 (MRZ, face,
+  fingerprints, iris, personal and document details, security infos).
 * **Biometrics**: ISO/IEC 19794 and ISO/IEC 39794 face, finger and iris records, in CBEFF structures.
 * **Safe on malformed chip data**: invalid lengths and structures are rejected with exceptions, instead of exhausting
   memory.
@@ -35,8 +35,7 @@ that the data is genuine and that the chip is not a copy.
 ## Documentation
 
 The [README on GitHub](https://github.com/spallaro/nMRTD#readme) has code examples for BAC and PACE, the command-line
-tool and the documents tested so far. [DOCUMENTATION.md](https://github.com/spallaro/nMRTD/blob/main/DOCUMENTATION.md)
-describes the architecture and the protocols, and the
+tool and the documents tested so far. The guide is in the [wiki](https://github.com/spallaro/nMRTD/wiki), and the
 [release notes](https://github.com/spallaro/nMRTD/blob/main/RELEASENOTES.md) say which JMRTD and SCUBA code each
 version is based on.
 

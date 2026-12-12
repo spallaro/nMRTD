@@ -524,10 +524,10 @@ The result never contains the access key.
 
 ### Data group information (`--include-information`)
 
-Each data group the library can parse gets an `information` object; fields that are absent from the
+Each data group in the table below gets an `information` object; fields that are absent from the
 document are left out. Images are in Base64 with their `mimeType` (`image/jpeg` or `image/jp2`, ready
-to save as `.jpg` or `.jp2`). DG8 to DG10, DG13 and DG16 have no parser: their content is only in
-`raw` with `--include-raw`.
+to save as `.jpg` or `.jp2`). DG8 to DG10, DG13 and DG16 have no `information`: their content is only
+in `raw` with `--include-raw`.
 
 | Data group | `information` |
 |---|---|
