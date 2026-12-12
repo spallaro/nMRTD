@@ -24,9 +24,8 @@ namespace nMRTD.Io;
 /// </summary>
 /// <remarks>
 /// The original Java class logs a warning via <c>java.util.logging.Logger</c> when the carrier's
-/// <c>skip()</c> under-delivers. Per porting-conventions.md, pulling in
-/// <c>Microsoft.Extensions.Logging.Abstractions</c> for this one warning in a very small decorator class
-/// was judged not worth it; the condition is simply not logged here.
+/// <c>skip()</c> under-delivers. The condition is not logged here (see the porting conventions in
+/// DOCUMENTATION.md).
 /// </remarks>
 public class PositionInputStream : Stream
 {

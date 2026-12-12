@@ -27,9 +27,8 @@ namespace nMRTD;
 /// </summary>
 /// <remarks>
 /// Java's version logs via <c>java.util.logging.Logger</c> in a couple of non-essential warning
-/// branches (empty read-ahead prefix, TLV-length parse failure, adding a fragment with no buffer). Per
-/// porting-conventions.md, pulling in <c>Microsoft.Extensions.Logging.Abstractions</c> for these was
-/// judged not worth it here; the conditions are simply not logged.
+/// branches (empty read-ahead prefix, TLV-length parse failure, adding a fragment with no buffer).
+/// These conditions are not logged here (see the porting conventions in DOCUMENTATION.md).
 /// </remarks>
 public class DefaultFileSystem : IFileSystemStructured
 {

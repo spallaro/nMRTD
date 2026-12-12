@@ -20,8 +20,8 @@ namespace nMRTD.Lds;
 /// lookup tables and a factory method for constructing the right LDS file type for a given FID).
 /// </summary>
 /// <remarks>
-/// Java's <c>getLDSFile(short, InputStream)</c> dispatches (by reflection-free switch, matching
-/// porting-conventions.md's "no reflection" rule already) across all EF_DG1-EF_DG16 types. Java itself has
+/// Java's <c>getLDSFile(short, InputStream)</c> dispatches (by reflection-free switch, as the
+/// porting conventions in DOCUMENTATION.md ask) across all EF_DG1-EF_DG16 types. Java itself has
 /// no dedicated file type for DG8/DG9/DG10 (there is no <c>DG8File</c>/etc. in JMRTD at all), so those
 /// branches below throw <see cref="NotSupportedException"/> matching upstream exactly, not as a porting gap.
 /// DG13 and DG16 are supported since JMRTD 0.8.11 (be9b4459).
@@ -421,8 +421,8 @@ public static class LDSFileUtil
             }
             catch (FormatException)
             {
-                // NOTE: JMRTD logs a warning here ("Could not find DG number for tag..."); per
-                // porting-conventions.md this non-essential warning branch is simply not logged.
+                // NOTE: JMRTD logs a warning here ("Could not find DG number for tag..."); it is
+                // not logged here (see the porting conventions in DOCUMENTATION.md).
             }
         }
         return dgNumberList;

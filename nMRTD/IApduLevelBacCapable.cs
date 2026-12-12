@@ -20,8 +20,8 @@ namespace nMRTD;
 /// <summary>
 /// Port of <c>org.jmrtd.APDULevelBACCapable</c>: the low-level capability of sending APDUs for the BAC
 /// protocol. Java's <c>javax.crypto.SecretKey</c> parameters are ported as BouncyCastle
-/// <see cref="KeyParameter"/> (raw symmetric key material), per porting-conventions.md's preference for
-/// BouncyCastle types when interoperating with the rest of the crypto pipeline.
+/// <see cref="KeyParameter"/> (raw symmetric key material), as everywhere in this port (see the porting
+/// conventions in DOCUMENTATION.md).
 /// </summary>
 public interface IApduLevelBacCapable
 {

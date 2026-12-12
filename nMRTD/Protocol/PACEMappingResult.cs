@@ -17,8 +17,8 @@ namespace nMRTD.Protocol;
 /// Port of <c>org.jmrtd.protocol.PACEMappingResult</c>: the result of the PACE nonce mapping step. This
 /// is the abstract super type; specific implementations (<see cref="PACEGMMappingResult"/> and its
 /// subtypes, <see cref="PACEIMMappingResult"/>) contain more relevant details. Java's <c>Serializable</c>
-/// marker is dropped per porting-conventions.md (no reflection-based serialization is needed in this
-/// port).
+/// marker is dropped (no reflection-based serialization is needed in this port, see the porting
+/// conventions in DOCUMENTATION.md).
 ///
 /// Java's <c>AlgorithmParameterSpec</c> (a JCA marker interface implemented by both
 /// <c>DHParameterSpec</c> and <c>ECParameterSpec</c>) has no BC lightweight-API equivalent, so it is

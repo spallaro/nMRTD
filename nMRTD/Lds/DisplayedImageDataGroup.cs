@@ -194,9 +194,8 @@ public abstract class DisplayedImageDataGroup : DataGroup
                     }
                     break;
                 default:
-                    /* NOTE: JMRTD logs a warning here (LOGGER.warning("Unsupported image type")); per
-                     * porting-conventions.md this non-essential warning branch is not worth pulling in
-                     * Microsoft.Extensions.Logging.Abstractions for, so it's simply not logged. */
+                    /* NOTE: JMRTD logs a warning here (LOGGER.warning("Unsupported image type")); it is
+                     * not logged here (see the porting conventions in DOCUMENTATION.md). */
                     break;
             }
         }

@@ -24,8 +24,8 @@ namespace nMRTD.Protocol;
 /// Port of <c>org.jmrtd.protocol.SecureMessagingWrapper</c>: the abstract secure messaging wrapper base
 /// class, implementing ICAO Doc 9303 / ICAO-TR-PKI Section E.3 command/response APDU protection.
 ///
-/// ADAPTATIONs from the Java original (see docs/porting-conventions.md and <c>Util.cs</c>'s doc comment
-/// for the same general pattern):
+/// ADAPTATIONs from the Java original (see the porting conventions in DOCUMENTATION.md and <c>Util.cs</c>'s
+/// doc comment for the same general pattern):
 /// <list type="bullet">
 /// <item>Java's <c>Serializable</c> marker interface is dropped -- this port never relies on
 /// reflection-based Java serialization.</item>

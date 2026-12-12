@@ -73,8 +73,8 @@ public class FaceInfo : AbstractListInfo<FaceImageInfo>, BiometricDataBlock
 
         int fac0 = ReadInt32BigEndian(inputStream); /* header (e.g. "FAC", 0x00) */ /* 4 */
 
-        // NOTE: Java logs a warning here ("'FAC' marker expected!..."); omitted per precedent (see
-        // D:\GIT\nMRTD\src\nMRTD\Lds\Icao\DG11File.cs and porting-conventions.md).
+        // NOTE: Java logs a warning here ("'FAC' marker expected!..."); omitted (see the porting
+        // conventions in DOCUMENTATION.md).
         if (fac0 != FORMAT_IDENTIFIER)
         {
             if (fac0 == 0x0000000C)
@@ -159,8 +159,8 @@ public class FaceInfo : AbstractListInfo<FaceImageInfo>, BiometricDataBlock
             Add(imageInfo);
         }
 
-        // NOTE: Java logs a warning here (dataLength != constructedDataLength mismatch); omitted per
-        // precedent (see D:\GIT\nMRTD\src\nMRTD\Lds\Icao\DG11File.cs and porting-conventions.md).
+        // NOTE: Java logs a warning here (dataLength != constructedDataLength mismatch); omitted (see
+        // the porting conventions in DOCUMENTATION.md).
         _ = dataLength;
         _ = constructedDataLength;
     }

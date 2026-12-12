@@ -15,8 +15,8 @@ namespace nMRTD.Protocol;
 
 /// <summary>
 /// Port of <c>org.jmrtd.protocol.BACResult</c>: result of a Basic Access Control protocol run. Java's
-/// <c>Serializable</c> marker is dropped per porting-conventions.md (no reflection-based serialization is
-/// needed in this port).
+/// <c>Serializable</c> marker is dropped (no reflection-based serialization is needed in this port, see
+/// the porting conventions in DOCUMENTATION.md).
 /// </summary>
 public sealed class BACResult
 {

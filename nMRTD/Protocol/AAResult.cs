@@ -19,8 +19,8 @@ namespace nMRTD.Protocol;
 
 /// <summary>
 /// Port of <c>org.jmrtd.protocol.AAResult</c>: result from the Active Authentication protocol. Java's
-/// <c>Serializable</c> marker is dropped per porting-conventions.md (no reflection-based serialization is
-/// needed in this port). Java's <c>java.security.PublicKey</c> becomes BC's
+/// <c>Serializable</c> marker is dropped (no reflection-based serialization is needed in this port, see
+/// the porting conventions in DOCUMENTATION.md). Java's <c>java.security.PublicKey</c> becomes BC's
 /// <see cref="AsymmetricKeyParameter"/>, per the convention already established throughout this port
 /// (see <c>Util.cs</c>'s doc comment).
 /// </summary>

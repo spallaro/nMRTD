@@ -19,8 +19,8 @@ namespace nMRTD.Protocol;
 
 /// <summary>
 /// Port of <c>org.jmrtd.protocol.PACEResult</c>: result of a PACE protocol run. Java's <c>Serializable</c>
-/// marker is dropped per porting-conventions.md (no reflection-based serialization is needed in this
-/// port). Java's <c>KeyPair</c>/<c>PublicKey</c> become BC's
+/// marker is dropped (no reflection-based serialization is needed in this port, see the porting
+/// conventions in DOCUMENTATION.md). Java's <c>KeyPair</c>/<c>PublicKey</c> become BC's
 /// <see cref="Org.BouncyCastle.Crypto.AsymmetricCipherKeyPair"/>/<see cref="AsymmetricKeyParameter"/>, per
 /// the conventions already established throughout this port (see <c>Util.cs</c>'s and
 /// <c>PACEGMMappingResult.cs</c>'s doc comments -- notably, <c>AsymmetricCipherKeyPair</c> does not

@@ -178,7 +178,7 @@ ISO/IEC 39794. `ISO39794EncodingProfile` is for writing only: both profiles are 
 
 ## 6. Porting conventions
 
-The comments in the code call these `porting-conventions.md`.
+The comments in the code refer to this chapter.
 
 - **Same structure.** Classes, methods and constants keep the names of JMRTD, so that a change there can
   be found and brought here. Methods begin with a capital letter, and getters stay methods.

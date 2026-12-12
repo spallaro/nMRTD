@@ -21,8 +21,8 @@ namespace nMRTD.Protocol;
 
 /// <summary>
 /// Port of <c>org.jmrtd.protocol.EACCAResult</c>: result of EAC Chip Authentication protocol. Java's
-/// <c>Serializable</c> marker is dropped per porting-conventions.md (no reflection-based serialization is
-/// needed in this port). Java's <c>java.security.PublicKey</c>/<c>PrivateKey</c> become BC's
+/// <c>Serializable</c> marker is dropped (no reflection-based serialization is needed in this port, see
+/// the porting conventions in DOCUMENTATION.md). Java's <c>java.security.PublicKey</c>/<c>PrivateKey</c> become BC's
 /// <see cref="AsymmetricKeyParameter"/>, per the convention already established throughout this port (see
 /// <c>AAResult.cs</c>). <c>keyId</c> uses <see cref="Org.BouncyCastle.Math.BigInteger"/>, the type of the
 /// key IDs in <c>ChipAuthenticationInfo</c>/<c>ChipAuthenticationPublicKeyInfo</c> (DG14), so that they can be

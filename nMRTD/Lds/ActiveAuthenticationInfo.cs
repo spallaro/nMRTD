@@ -39,7 +39,8 @@ namespace nMRTD.Lds;
 /// the 3-arg constructor with a <c>null</c> signature algorithm OID whenever the encoded SEQUENCE has no
 /// optional third element. That code path in upstream JMRTD therefore always throws
 /// "Malformed ActiveAuthenticationInfo" instead of producing a valid instance. Ported byte-for-byte
-/// rather than "fixed", per this codebase's quirk-preservation policy (see AdditionalDetailDataGroup.cs).</summary>
+/// rather than "fixed", per this codebase's quirk-preservation policy (see the porting conventions in
+/// DOCUMENTATION.md).</summary>
 public class ActiveAuthenticationInfo : SecurityInfo
 {
     public const int VERSION_1 = 1;

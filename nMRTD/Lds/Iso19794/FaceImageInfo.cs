@@ -808,8 +808,8 @@ public class FaceImageInfo : AbstractImageInfo
     {
         IMAGE_DATA_TYPE_JPEG => ImageInfoTypes.JPEG_MIME_TYPE,
         IMAGE_DATA_TYPE_JPEG2000 => ImageInfoTypes.JPEG2000_MIME_TYPE,
-        // NOTE: Java logs a warning here ("Unknown image type: ..."); omitted per precedent (see
-        // D:\GIT\nMRTD\src\nMRTD\Lds\Icao\DG11File.cs and porting-conventions.md).
+        // NOTE: Java logs a warning here ("Unknown image type: ..."); omitted (see the porting
+        // conventions in DOCUMENTATION.md).
         _ => null,
     };
 

@@ -29,8 +29,8 @@ namespace nMRTD.Cli;
 /// </summary>
 public static class DataGroupFields
 {
-    /// <summary>The fields of the data group, or <c>null</c> for a data group without a parser (DG8-DG10,
-    /// DG13, DG16).</summary>
+    /// <summary>The fields of the data group, or <c>null</c> for one whose fields the tool does not show
+    /// (DG8-DG10, DG13, DG16).</summary>
     /// <exception cref="Exception">if the data group cannot be parsed</exception>
     public static JsonObject? For(int number, byte[] bytes) => number switch
     {

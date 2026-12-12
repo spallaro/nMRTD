@@ -244,8 +244,8 @@ public class FingerInfo : AbstractListInfo<FingerImageInfo>, BiometricDataBlock
             Add(imageInfo);
         }
 
-        // NOTE: Java logs a warning here (dataLength != constructedDataLength mismatch); omitted per
-        // precedent (see D:\GIT\nMRTD\src\nMRTD\Lds\Icao\DG11File.cs and porting-conventions.md).
+        // NOTE: Java logs a warning here (dataLength != constructedDataLength mismatch); omitted (see
+        // the porting conventions in DOCUMENTATION.md).
         _ = dataLength;
         _ = constructedDataLength;
     }

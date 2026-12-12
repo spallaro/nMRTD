@@ -24,9 +24,9 @@ namespace nMRTD.Cert;
 /// <c>org.ejbca.cvc</c> library (<c>CertificateGenerator.createCertificate</c>); that logic is instead
 /// implemented directly against <see cref="CardVerifiableCertificate"/>'s own encode/sign machinery (see
 /// that type's doc comment and its internal <c>CreateUnsigned</c>/<c>WithSignature</c> factory methods,
-/// which exist specifically to support this builder). Per porting-conventions.md, the JCA provider-name
-/// parameter is dropped -- BouncyCastle.Cryptography is the sole crypto backend, so there is nothing to
-/// select.
+/// which exist specifically to support this builder). The JCA provider-name parameter is dropped --
+/// BouncyCastle.Cryptography is the sole crypto backend, so there is nothing to select (see the porting
+/// conventions in DOCUMENTATION.md).
 /// </summary>
 public static class CVCertificateBuilder
 {

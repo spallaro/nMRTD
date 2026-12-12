@@ -19,10 +19,10 @@ namespace nMRTD.Cert;
 ///
 /// ADAPTATION: the Java class is a <c>java.security.cert.CertificateFactorySpi</c> implementation, meant
 /// to be registered with and looked up through the JCA <c>Provider</c>/<c>CertificateFactory.getInstance</c>
-/// machinery (dynamic class lookup by algorithm name). Per porting-conventions.md, dynamic
-/// reflection-based dispatch is avoided for AOT compatibility, and this codebase has no JCA
-/// provider/SPI concept to begin with (see <c>CardVerifiableCertificate</c>'s own doc comment) -- so this
-/// is a plain static class exposing the one meaningful operation (<c>engineGenerateCertificate</c>)
+/// machinery (dynamic class lookup by algorithm name). Dynamic reflection-based
+/// dispatch is avoided for AOT compatibility (see the porting conventions in DOCUMENTATION.md), and this
+/// codebase has no JCA provider/SPI concept to begin with (see <c>CardVerifiableCertificate</c>'s own doc
+/// comment) -- so this is a plain static class exposing the one meaningful operation (<c>engineGenerateCertificate</c>)
 /// directly, which is already exactly what <see cref="CardVerifiableCertificate.Parse(Stream)"/> does.
 /// The CRL-related methods (<c>engineGenerateCRL</c>, <c>engineGenerateCRLs</c>,
 /// <c>engineGenerateCertificates</c>) were unimplemented stubs in JMRTD itself (each just returns

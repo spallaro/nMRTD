@@ -38,8 +38,8 @@ namespace nMRTD.Lds;
 /// </summary>
 /// <remarks>
 /// Java's <c>signData</c>/<c>createSignedData</c>/<c>createSignerInfo</c> take a JCA <c>provider</c>
-/// string parameter used to select which security provider performs the signature. Per
-/// porting-conventions.md, that is pure JCA provider-registry plumbing with no meaning against a single
+/// string parameter used to select which security provider performs the signature. As in the
+/// porting conventions (DOCUMENTATION.md), that is pure JCA provider-registry plumbing with no meaning against a single
 /// crypto backend (BouncyCastle.Cryptography) and is dropped here rather than carried along as a
 /// vestigial unused parameter. Similarly, Java's <c>PrivateKey</c>/<c>X509Certificate</c> (JCA types) map
 /// to BouncyCastle's own <see cref="AsymmetricKeyParameter"/>/<see cref="X509Certificate"/> here, since

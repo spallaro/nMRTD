@@ -33,8 +33,8 @@ namespace nMRTD.Lds;
 /// <c>SignedData</c> type as specified in RFC 3369.
 /// </summary>
 /// <remarks>
-/// Java's many overloaded constructors each take a JCA <c>provider</c> string; per porting-conventions.md
-/// that parameter is dropped here (see <see cref="SignedDataUtil"/>'s own remarks) since it has no
+/// Java's many overloaded constructors each take a JCA <c>provider</c> string;
+/// that parameter is dropped here (see the porting conventions in DOCUMENTATION.md) since it has no
 /// meaning against a single crypto backend. Java's <c>AlgorithmParameterSpec digestEncryptionParameters</c>
 /// maps to <see cref="RsassaPssParameters"/>? directly (the actual RSASSA/PSS ASN.1 parameters), and
 /// <c>PrivateKey</c>/<c>X509Certificate</c> map to BouncyCastle's own key/certificate types.
@@ -399,7 +399,7 @@ public class SODFile : AbstractTaggedLDSFile
         if (contentType != IcaoLdsSodOid && contentType != SduLdsSodOid && contentType != IcaoLdsSodAltOid)
         {
             // NOTE: JMRTD logs a warning here ("SignedData does not appear to contain an LDS SOd").
-            // Per porting-conventions.md this non-essential warning branch is simply not logged.
+            // It is not logged here (see the porting conventions in DOCUMENTATION.md).
         }
 
         using var stream = new MemoryStream(eContent.GetOctets(), writable: false);

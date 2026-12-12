@@ -34,9 +34,9 @@ namespace nMRTD.Cert;
 /// specified by TR-03110-3 Appendix C is implemented directly here, inlined, using
 /// <see cref="TlvInputStream"/>/<see cref="TlvOutputStream"/>/<see cref="TlvUtil"/> for BER-TLV framing and
 /// BouncyCastle.Cryptography for RSA/EC signing and verification. It also does not extend any
-/// <c>java.security.cert.Certificate</c>-style JCA abstraction (dropped per porting-conventions.md); this
-/// is a plain, self-contained class exposing the same operations under the same names (PascalCased).
-/// Also per porting-conventions.md, JCA's provider-selection <c>verify(key, provider)</c> overload is
+/// <c>java.security.cert.Certificate</c>-style JCA abstraction (see the porting conventions in
+/// DOCUMENTATION.md); this is a plain, self-contained class exposing the same operations under the same names
+/// (PascalCased). For the same reason JCA's provider-selection <c>verify(key, provider)</c> overload is
 /// dropped -- BouncyCastle.Cryptography is the sole crypto backend, so there is nothing to select.
 /// </summary>
 public sealed class CardVerifiableCertificate : IEquatable<CardVerifiableCertificate>
