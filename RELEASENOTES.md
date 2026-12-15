@@ -199,14 +199,18 @@ data rejected with checked exceptions (with JMRTD's regression inputs), and the 
   token comparison never ran. PACE now fails with a `CardServiceProtocolException` (step 4), as for a
   wrong token. PACE-CAM without encrypted Chip Authentication data no longer throws. JMRTD bug #91,
   fixed in JMRTD 0.8.10.
+- **Security: a chip could exhaust the memory of the application by declaring a huge file length**
+  ([GHSA-7496-hrxc-7rg8](https://github.com/spallaro/nMRTD/security/advisories/GHSA-7496-hrxc-7rg8)).
+  The buffer had the declared length, up to about 2 GiB, also for files read before BAC or PACE. A file
+  whose declared length cannot be parsed, or is more than 16 MiB, is now a `CardServiceException`.
+  All the earlier versions are affected. Reported by [Eginn-33](https://github.com/Eginn-33). From JMRTD 0.8.10.
 - **INTERNAL AUTHENTICATE answered with an error status word and no data throws a
   `CardServiceException`;** it returned an empty response, which callers took for a signature. A
   signature with a warning status word is still returned. JMRTD bug #90, fixed in JMRTD 0.8.10.
 - **Files of more than 64 KB were read wrongly from 64 KB on.** READ BINARY with an offset data
   object (odd INS, used from offset 32768) encoded the offset in 2 bytes, so from 65536 it wrapped
-  around to the start of the file. It now uses 3 bytes from 65536 on (ISO/IEC 7816-4). A file whose
-  declared length cannot be parsed, or is more than 16 MiB, is a `CardServiceException` instead of a
-  buffer of the declared length. From JMRTD 0.8.10.
+  around to the start of the file. It now uses 3 bytes from 65536 on (ISO/IEC 7816-4). From JMRTD
+  0.8.10.
 - **PACE with integrated mapping and AES-192 failed.** The terminal's nonce t had the length of the
   chip's nonce s (256 bits) instead of the key length (192 bits, Doc 9303-11, 4.4.3.3.2). New
   overloads of `PaceProtocol.DoPaceStep2` and `DoPaceStep2Im` take the key length; the old ones are
