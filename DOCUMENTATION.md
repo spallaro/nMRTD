@@ -155,6 +155,8 @@ enforces this, so that the ported code stays comparable with JMRTD.
 - A false document gives a result, not an exception. Exceptions are for a lost connection.
 - `IsAuthentic` is strict, and always `false` without trusted CSCA certificates. A missing CRL is
   reported but doesn't block.
+- The country of the CSCA must be the issuing state in DG1. `IcaoCountry` has the two-letter codes; an
+  unknown code gives `NotVerifiable`, and `IsAuthentic` is `false`.
 - `ChipAuthentication.Perform` sends its own READ BINARY as the proof. `PassportService` keeps the files
   already read, so reading EF.COM again might not reach the chip, and a copy would pass. Without the check
   of the MACs (`shouldCheckMac`) the outcome is never `Succeeded`.

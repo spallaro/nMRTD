@@ -10,7 +10,8 @@ code it is based on.
 - **`nMRTD.Verification`: the checks on the document**, until now only in the command-line tool. They are not
   part of JMRTD, and are kept apart from the ported code:
   - `PassiveAuthentication.Verify` checks the hashes of the data groups, the signature of EF.SOD, the
-    Document Signer certificate and its revocation. `IsAuthentic` is the answer, and the result has the
+    Document Signer certificate and its revocation, and that the CSCA is of the issuing state in DG1, so that
+    a trusted country cannot sign documents of another one. `IsAuthentic` is the answer, and the result has the
     outcome of each step.
   - `CscaTrustStore` has the CSCA certificates that the application trusts, from certificates, master lists
     and CRLs. None is included.
@@ -20,6 +21,8 @@ code it is based on.
 - **The command-line tool reports the data groups that EF.SOD lists and the chip did not give**
   (`signedNotRead`), and which of them are unexpectedly `missing`: a copied chip can hide DG14 or DG15 to avoid
   Chip or Active Authentication. The exit code doesn't change.
+- **With `--csca`, the command-line tool checks that the CSCA is of the issuing state** (`issuingStateCheck`,
+  exit code `-47`).
 
 ### Changed
 

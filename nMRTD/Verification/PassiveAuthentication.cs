@@ -10,6 +10,7 @@
  */
 
 using nMRTD.Lds;
+using nMRTD.Lds.Icao;
 
 using Org.BouncyCastle.Asn1.Pkcs;
 using Org.BouncyCastle.Asn1.X509;
@@ -24,7 +25,7 @@ namespace nMRTD.Verification;
 /// <summary>
 /// Passive Authentication (ICAO Doc 9303-11, 5.1): the data groups are the ones that the issuing state signed. It
 /// checks the hash of each data group, the signature of EF.SOD, the issuer of the Document Signer certificate and
-/// its revocation.
+/// its revocation, and that it is of the state that DG1 says issued the document.
 /// </summary>
 /// <remarks>Not part of JMRTD, which gives the values of EF.SOD (<see cref="SODFile"/>) and leaves the checks to the
 /// application. It does not tell a copied chip from the original: see <see cref="ChipAuthentication"/> and
@@ -50,6 +51,7 @@ public static class PassiveAuthentication
         {
             VerifyDocumentSigner(trustStore, result);
         }
+        VerifyIssuingState(dataGroups, result);
         return result;
     }
 
@@ -211,5 +213,41 @@ public static class PassiveAuthentication
         {
             result.SetRevocation(new CscaTrustStore.RevocationCheck(RevocationStatus.CrlInvalid, e.Message));
         }
+    }
+
+    /// <summary>Compares the issuing state in DG1 with the country of the CSCA (Doc 9303-12: the countryName of the
+    /// certificates is the one of the issuing state). Some certificates have it in lower case.</summary>
+    private static void VerifyIssuingState(IReadOnlyDictionary<int, byte[]> dataGroups, PassiveAuthenticationResult result)
+    {
+        if (!dataGroups.TryGetValue(1, out byte[]? dg1))
+        {
+            return;
+        }
+
+        string? country = null;
+        try
+        {
+            result.IssuingState = new DG1File(new MemoryStream(dg1)).GetMRZInfo().GetIssuingState();
+            country = IcaoCountry.GetInstance(result.IssuingState).Alpha2Code;
+        }
+        catch (Exception)
+        {
+            // DG1 is malformed, or the code is not a known one: there is no country to compare.
+        }
+
+        if (result.DocumentSignerStatus != DocumentSignerStatus.Trusted)
+        {
+            return;
+        }
+
+        IList<string> cscaCountries = result.Csca!.SubjectDN.GetValueList(X509Name.C);
+        if (country is null or "XX" || cscaCountries.Count == 0) // "XX": IcaoCountry has no two-letter code for it.
+        {
+            result.IssuingStateStatus = IssuingStateStatus.NotVerifiable;
+            return;
+        }
+        result.IssuingStateStatus = cscaCountries.All(c => string.Equals(c.Trim(), country, StringComparison.OrdinalIgnoreCase))
+            ? IssuingStateStatus.Match
+            : IssuingStateStatus.Mismatch;
     }
 }

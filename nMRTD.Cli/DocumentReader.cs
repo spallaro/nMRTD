@@ -474,6 +474,28 @@ public sealed class DocumentReader
         DescribeDocumentSigner(result);
     }
 
+    /// <summary>Whether the trusted CSCA is of the state that issued the document according to DG1.</summary>
+    private void DescribeIssuingState(PassiveAuthenticationResult result)
+    {
+        if (result.IssuingStateStatus == IssuingStateStatus.NotChecked)
+        {
+            return;
+        }
+        report.PassiveAuthentication.IssuingStateCheck = result.IssuingStateStatus switch
+        {
+            IssuingStateStatus.Match => "match",
+            IssuingStateStatus.Mismatch => "mismatch",
+            _ => "not-verifiable",
+        };
+        string state = result.IssuingState ?? "unknown";
+        _out.WriteLine(result.IssuingStateStatus switch
+        {
+            IssuingStateStatus.Match => $"The issuing state of the document ({state}) is the country of the CSCA.",
+            IssuingStateStatus.Mismatch => $"The document says it was issued by {state}, but the CSCA is of ANOTHER country: {result.Csca!.SubjectDN}!",
+            _ => $"The issuing state of the document ({state}) cannot be compared with the country of the CSCA.",
+        });
+    }
+
     /// <summary>The data groups that EF.SOD lists and the chip did not give.</summary>
     private void DescribeDataGroupsNotRead(IReadOnlyList<int> numbers)
     {
@@ -532,6 +554,8 @@ public sealed class DocumentReader
         _out.WriteLine(documentSigner.IsValidNow
             ? $"Document Signer certificate valid until {documentSigner.NotAfter:yyyy-MM-dd}."
             : $"Document Signer certificate expired on {documentSigner.NotAfter:yyyy-MM-dd} (normal for an expired document).");
+
+        DescribeIssuingState(result);
 
         if (result.Revocation == RevocationStatus.NotChecked)
         {

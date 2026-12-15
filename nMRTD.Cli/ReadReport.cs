@@ -62,7 +62,7 @@ public sealed class ReadReport
     /// The security checks the document failed, with their exit codes, in the order of
     /// <see cref="ExitCodes"/>; empty when none failed. Counted: a data group whose hash differs from EF.SOD, an
     /// invalid EF.SOD signature, a Document Signer certificate not issued by a trusted CSCA (only when trusted
-    /// CSCAs were given), a failed Chip Authentication, an Active Authentication signature that does not verify,
+    /// CSCAs were given), a trusted CSCA of another country than the issuing state, a failed Chip Authentication, an Active Authentication signature that does not verify,
     /// and a Chip or Active Authentication that succeeded with a key not covered by a valid EF.SOD signature
     /// (unless Passive Authentication was skipped). Not counted, because they say nothing against the document:
     /// a protocol the document does not offer, an unverifiable Active Authentication, an Active Authentication
@@ -86,6 +86,10 @@ public sealed class ReadReport
         if (PassiveAuthentication.Revocation == "revoked")
         {
             failed.Add(new(ExitCodes.DocumentSignerRevoked, "Document Signer certificate is revoked"));
+        }
+        if (PassiveAuthentication.IssuingStateCheck == "mismatch")
+        {
+            failed.Add(new(ExitCodes.IssuingStateMismatch, "The issuing state of the document is not the country of the CSCA"));
         }
         if (ChipAuthentication.Status == "failed")
         {
@@ -168,6 +172,11 @@ public sealed class PassiveAuthenticationReport
     public string? CscaSubject { get; set; }
 
     public string? CscaDetail { get; set; }
+
+    /// <summary>Whether the issuing state in DG1 is the country of the trusted CSCA: "match", "mismatch",
+    /// "not-verifiable" (unknown code, or no country in the certificate) or "not-checked" (no <c>--csca</c>, or the
+    /// Document Signer certificate is not trusted).</summary>
+    public string IssuingStateCheck { get; set; } = "not-checked";
 
     /// <summary>"not-revoked", "revoked", "no-crl", "crl-invalid" (see <see cref="Verification.RevocationStatus"/>),
     /// or "not-checked" (no CRL given, or the Document Signer certificate is not trusted).</summary>

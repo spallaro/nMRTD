@@ -77,4 +77,28 @@ public sealed class DocumentReaderCscaTests
             Assert.Contains("revocation is not checked", log.ToString());
         }
     }
+
+    /// <summary>A document of Utopia signed by another country, which is trusted too.</summary>
+    [Theory]
+    [InlineData(Utopia, "match", ExitCodes.Success)]
+    [InlineData("C=IT, O=Italy, CN=CSCA Italy", "mismatch", ExitCodes.IssuingStateMismatch)]
+    [InlineData("O=Nowhere, CN=CSCA", "not-verifiable", ExitCodes.Success)]
+    public void CscaOfAnotherCountryFails(string cscaName, string expected, int exitCode)
+    {
+        Issuer csca = Csca(cscaName, Rsa());
+        AsymmetricCipherKeyPair signerKey = Rsa();
+        var document = new SimulatedDocument
+        {
+            DocumentSignerKey = signerKey.Private,
+            DocumentSignerCertificate = DocumentSigner(csca, signerKey.Public),
+        };
+        var mrz = new AccessCredentials(AccessKeyMode.Mrz,
+            new BacKey(SimulatedDocument.DocumentNumber, SimulatedDocument.DateOfBirth, SimulatedDocument.DateOfExpiry), null);
+
+        (ReadReport report, _) = DocumentReaderTests.Run(document.Build(), mrz, trustStore: new CscaTrustStore([csca.Certificate]));
+
+        Assert.Equal("trusted", report.PassiveAuthentication.Csca);
+        Assert.Equal(expected, report.PassiveAuthentication.IssuingStateCheck);
+        Assert.Equal(exitCode, report.ExitCode());
+    }
 }

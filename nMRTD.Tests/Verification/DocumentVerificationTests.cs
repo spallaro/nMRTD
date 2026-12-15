@@ -57,6 +57,8 @@ public class DocumentVerificationTests
         Assert.Equal(DocumentSignerStatus.Trusted, result.DocumentSignerStatus);
         Assert.Same(Country.Certificate, result.Csca);
         Assert.Equal(RevocationStatus.NotChecked, result.Revocation);
+        Assert.Equal("UTO", result.IssuingState);
+        Assert.Equal(IssuingStateStatus.Match, result.IssuingStateStatus);
         Assert.True(result.IsDataGroupSigned(1));
         Assert.False(result.IsDataGroupSigned(3)); // not given
     }
@@ -72,6 +74,7 @@ public class DocumentVerificationTests
         Assert.False(result.IsAuthentic);
         Assert.Equal(SodSignatureStatus.Valid, result.Signature);
         Assert.Equal(DocumentSignerStatus.NotChecked, result.DocumentSignerStatus);
+        Assert.Equal(IssuingStateStatus.NotChecked, result.IssuingStateStatus);
         Assert.False(PassiveAuthentication.Verify(sod, dataGroups, new CscaTrustStore([])).IsAuthentic);
     }
 
@@ -197,6 +200,50 @@ public class DocumentVerificationTests
         Assert.Equal(expected, result.Revocation);
         Assert.NotNull(result.RevocationDetail);
         Assert.Equal(isAuthentic, result.IsAuthentic);
+    }
+
+    /// <summary>A trusted state cannot sign documents of another one. The codes of the MRZ have three letters and
+    /// those of the certificates two, some in lower case; Germany has <c>D</c> alone in the MRZ.</summary>
+    [Theory]
+    [InlineData("UTO", "C=ut, CN=CSCA", IssuingStateStatus.Match)]
+    [InlineData("UTO", "C=IT, CN=CSCA", IssuingStateStatus.Mismatch)]
+    [InlineData("ITA", "C=IT, CN=CSCA", IssuingStateStatus.Match)]
+    [InlineData("D", "C=DE, CN=CSCA", IssuingStateStatus.Match)]
+    [InlineData("D", "C=DK, CN=CSCA", IssuingStateStatus.Mismatch)]
+    [InlineData("RKS", "C=KS, CN=CSCA", IssuingStateStatus.Match)]
+    [InlineData("EUE", "C=EU, CN=CSCA", IssuingStateStatus.Match)]
+    [InlineData("GBD", "C=GB, CN=CSCA", IssuingStateStatus.Match)]
+    [InlineData("ITA", "O=Nowhere, CN=CSCA", IssuingStateStatus.NotVerifiable)]
+    [InlineData("QQQ", "C=IT, CN=CSCA", IssuingStateStatus.NotVerifiable)]
+    [InlineData("XBA", "C=XX, CN=CSCA", IssuingStateStatus.NotVerifiable)]
+    public void CscaMustBeOfTheIssuingState(string issuingState, string csca, IssuingStateStatus expected)
+    {
+        Issuer issuer = Csca(csca, Rsa());
+        byte[] dg1 = new DG1File(MRZInfo.CreateTD3MRZInfo("P<", issuingState, "SPECIMEN", "TEST", "TST123456", "UTO",
+            "800101", Gender.Female, "351231", "")).GetEncoded()!;
+        var hashes = new Dictionary<int, byte[]> { [1] = Org.BouncyCastle.Security.DigestUtilities.CalculateDigest("SHA-256", dg1), [2] = new byte[32] };
+        var sod = new SODFile("SHA-256", "SHA256withRSA", hashes, SignerKey.Private, DocumentSigner(issuer, SignerKey.Public));
+
+        PassiveAuthenticationResult result = PassiveAuthentication.Verify(
+            sod, new Dictionary<int, byte[]> { [1] = dg1 }, new CscaTrustStore([issuer.Certificate]));
+
+        Assert.Equal(DocumentSignerStatus.Trusted, result.DocumentSignerStatus);
+        Assert.Equal(expected, result.IssuingStateStatus);
+        Assert.Equal(expected == IssuingStateStatus.Match, result.IsAuthentic);
+    }
+
+    [Fact]
+    public void WithoutDg1TheIssuingStateIsNotChecked()
+    {
+        (SODFile sod, Dictionary<int, byte[]> dataGroups) = Files(Document());
+        dataGroups.Remove(1);
+
+        PassiveAuthenticationResult result = PassiveAuthentication.Verify(sod, dataGroups, Trusted);
+
+        Assert.Equal(IssuingStateStatus.NotChecked, result.IssuingStateStatus);
+        Assert.Null(result.IssuingState);
+        Assert.Contains(1, result.DataGroupsNotGiven);
+        Assert.True(result.IsAuthentic);
     }
 
     [Fact]

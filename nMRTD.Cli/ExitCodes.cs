@@ -88,6 +88,10 @@ public static class ExitCodes
 
     /// <summary>The Document Signer certificate is revoked by a CRL of its CSCA (in the <c>--csca</c> path).</summary>
     public const int DocumentSignerRevoked = -46;
+
+    /// <summary>The trusted CSCA is not of the state that issued the document according to DG1 (with
+    /// <c>--csca</c>).</summary>
+    public const int IssuingStateMismatch = -47;
 }
 
 /// <summary>A problem that stops reading, with its exit code.</summary>

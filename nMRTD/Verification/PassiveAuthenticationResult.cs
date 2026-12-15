@@ -81,6 +81,23 @@ public enum RevocationStatus
     CrlInvalid,
 }
 
+/// <summary>Whether the state that the document says issued it (DG1) is the country of the CSCA.</summary>
+public enum IssuingStateStatus
+{
+    /// <summary>Not checked: DG1 was not given, or the Document Signer certificate is not trusted.</summary>
+    NotChecked,
+
+    /// <summary>It is the same country.</summary>
+    Match,
+
+    /// <summary>It is another country: a trusted state signed a document that says to be of another one.</summary>
+    Mismatch,
+
+    /// <summary>It cannot be checked: DG1 cannot be read, the code of the state has no known country, or the CSCA
+    /// certificate names none.</summary>
+    NotVerifiable,
+}
+
 /// <summary>The outcome of <see cref="PassiveAuthentication.Verify"/>.</summary>
 public sealed class PassiveAuthenticationResult
 {
@@ -90,19 +107,21 @@ public sealed class PassiveAuthenticationResult
 
     /// <summary>
     /// Whether the data groups given are authentic: there is at least one, each has the hash in EF.SOD, the signature of
-    /// EF.SOD is valid, and the Document Signer certificate was issued by a trusted CSCA and is not known to be revoked.
+    /// EF.SOD is valid, the Document Signer certificate was issued by a trusted CSCA and is not known to be revoked, and
+    /// the CSCA is of the state that DG1 says issued the document.
     /// </summary>
     /// <remarks>
     /// Always <c>false</c> without trusted CSCA certificates. Not included, because they do not make a document false:
     /// a missing, invalid or out of date CRL (<see cref="Revocation"/>), an expired certificate, and the data groups in
-    /// <see cref="DataGroupsNotGiven"/>.
+    /// <see cref="DataGroupsNotGiven"/>. Without DG1 the issuing state is not checked.
     /// </remarks>
     public bool IsAuthentic =>
         DataGroups.Count > 0
         && DataGroups.Values.All(status => status == DataGroupHashStatus.Match)
         && Signature == SodSignatureStatus.Valid
         && DocumentSignerStatus == DocumentSignerStatus.Trusted
-        && Revocation != RevocationStatus.Revoked;
+        && Revocation != RevocationStatus.Revoked
+        && (IssuingStateStatus is IssuingStateStatus.Match or IssuingStateStatus.NotChecked);
 
     /// <summary>How each of the data groups given compares with EF.SOD, by number.</summary>
     public IReadOnlyDictionary<int, DataGroupHashStatus> DataGroups { get; private set; } = new Dictionary<int, DataGroupHashStatus>();
@@ -144,6 +163,14 @@ public sealed class PassiveAuthenticationResult
 
     /// <summary>The CRL used and, if revoked, the date and the reason.</summary>
     public string? RevocationDetail { get; private set; }
+
+    /// <summary>The state that issued the document according to DG1, as in the MRZ (<c>ITA</c>, <c>D&lt;&lt;</c>), or
+    /// <c>null</c> if DG1 was not given or cannot be read.</summary>
+    public string? IssuingState { get; internal set; }
+
+    /// <summary>Whether <see cref="IssuingState"/> is the country of <see cref="Csca"/>. Without this check any trusted
+    /// state could sign documents of the others.</summary>
+    public IssuingStateStatus IssuingStateStatus { get; internal set; }
 
     /// <summary>
     /// Whether a data group is covered by a valid signature of EF.SOD. Chip Authentication says something about the
