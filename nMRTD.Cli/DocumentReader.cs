@@ -462,7 +462,7 @@ public sealed class DocumentReader
         _out.WriteLine(result.Signature switch
         {
             SodSignatureStatus.Valid => $"EF.SOD signature is VALID ({result.SignatureAlgorithm}, signed by: {result.DocumentSigner!.SubjectDN}).",
-            SodSignatureStatus.Invalid when result.SignatureDetail != null => $"EF.SOD content-digest check failed: {result.SignatureDetail}",
+            SodSignatureStatus.Invalid when result.SignatureDetail != null => $"EF.SOD signature is INVALID: {result.SignatureDetail}",
             SodSignatureStatus.Invalid => "EF.SOD signature is INVALID -- the security object may have been tampered with!",
             _ when result.SignatureAlgorithm == null || result.DocumentSigner == null =>
                 "Could not determine the signature algorithm or document signing certificate; cannot verify the EF.SOD signature.",

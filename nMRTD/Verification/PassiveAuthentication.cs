@@ -99,12 +99,14 @@ public static class PassiveAuthentication
     private static void VerifySignature(SODFile sod, PassiveAuthenticationResult result)
     {
         byte[] signedContent;
+        byte[] signature;
         try
         {
             result.SignatureAlgorithm = sod.GetDigestEncryptionAlgorithm();
             result.DocumentSigner = sod.GetDocSigningCertificate();
             // This also compares the content with the message digest attribute (RFC 5652, 5.4).
             signedContent = sod.GetEContent();
+            signature = sod.GetEncryptedDigest();
         }
         catch (IOException e)
         {
@@ -135,7 +137,7 @@ public static class PassiveAuthentication
             ISigner verifier = CreateVerifier(sod, result.SignatureAlgorithm, out string description);
             verifier.Init(forSigning: false, result.DocumentSigner.GetPublicKey());
             verifier.BlockUpdate(signedContent, 0, signedContent.Length);
-            bool isValid = verifier.VerifySignature(sod.GetEncryptedDigest());
+            bool isValid = verifier.VerifySignature(signature);
             result.SignatureAlgorithm = description;
             result.SetSignature(isValid ? SodSignatureStatus.Valid : SodSignatureStatus.Invalid, null);
         }
@@ -197,7 +199,7 @@ public static class PassiveAuthentication
         }
         result.SetDocumentSigner(check.Trusted ? DocumentSignerStatus.Trusted : DocumentSignerStatus.Untrusted, check.Csca, check.Detail);
 
-        if (check.Csca == null || trustStore.Crls.Count == 0)
+        if (!check.Trusted || check.Csca == null || trustStore.Crls.Count == 0)
         {
             return;
         }

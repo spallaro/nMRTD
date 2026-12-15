@@ -23,7 +23,8 @@ code it is based on.
 - The command-line tool uses `nMRTD.Verification`. If the content of EF.SOD is not the one that was signed
   (exit code unchanged), the Document Signer certificate is now reported and checked too. An Active
   Authentication answer that is not a signature at all, such as one longer than the key, is now a failed
-  check and no longer an unexpected error.
+  check and no longer an unexpected error. So is an EF.SOD whose signer or certificate cannot be read, with
+  exit code `-41`.
 
 ## 0.10.1 (2026-12-15)
 
