@@ -3,7 +3,9 @@
 nMRTD has its own version numbers, independent of JMRTD's; each release says which JMRTD and SCUBA
 code it is based on.
 
-## Unreleased
+## 0.11.0 (2026-12-15)
+
+Based on JMRTD 0.8.12-SNAPSHOT (`5222fa15`) and SCUBA 0.1.2, as 0.10.1.
 
 ### Added
 
