@@ -114,6 +114,8 @@ public static class ReportOutput
         {
             ["signature"] = pa.Signature,
             ["digestAlgorithm"] = pa.DigestAlgorithm,
+            ["signedNotRead"] = pa.SignedNotRead,
+            ["missing"] = pa.Missing,
             ["signatureAlgorithm"] = pa.SignatureAlgorithm,
             ["signer"] = options.Share ? null : pa.Signer,
             ["error"] = pa.Error,

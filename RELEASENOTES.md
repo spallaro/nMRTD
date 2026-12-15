@@ -17,6 +17,9 @@ code it is based on.
   - `ChipAuthentication.Perform` chooses the key and runs the protocol, and then has the chip answer with the
     new session keys, also if EF.COM had already been read.
   - `ActiveAuthentication.Perform` sends a random challenge and verifies the signature (RSA and ECDSA).
+- **The command-line tool reports the data groups that EF.SOD lists and the chip did not give**
+  (`signedNotRead`), and which of them are unexpectedly `missing`: a copied chip can hide DG14 or DG15 to avoid
+  Chip or Active Authentication. The exit code doesn't change.
 
 ### Changed
 

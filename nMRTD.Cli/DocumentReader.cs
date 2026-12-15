@@ -449,6 +449,8 @@ public sealed class DocumentReader
             });
         }
 
+        DescribeDataGroupsNotRead(result.DataGroupsNotGiven);
+
         report.PassiveAuthentication.Signature = result.Signature switch
         {
             SodSignatureStatus.Valid => "valid",
@@ -470,6 +472,23 @@ public sealed class DocumentReader
         });
 
         DescribeDocumentSigner(result);
+    }
+
+    /// <summary>The data groups that EF.SOD lists and the chip did not give.</summary>
+    private void DescribeDataGroupsNotRead(IReadOnlyList<int> numbers)
+    {
+        static string Names(IEnumerable<int> dataGroups) => string.Join(" ", dataGroups.Select(number => $"DG{number}"));
+
+        report.PassiveAuthentication.SignedNotRead = numbers.Count == 0 ? "none" : Names(numbers);
+        _out.WriteLine($"Data groups with a hash in EF.SOD that were not read: {report.PassiveAuthentication.SignedNotRead}.");
+
+        List<int> missing = numbers.Where(number => number is not (3 or 4)).ToList();
+        if (missing.Count > 0)
+        {
+            report.PassiveAuthentication.Missing = Names(missing);
+            _out.WriteLine($"WARNING: EF.SOD lists {report.PassiveAuthentication.Missing}, but the chip did not give "
+                + "it -- a copied chip can hide DG14 or DG15 to avoid Chip or Active Authentication!");
+        }
     }
 
     /// <summary>The check of the Document Signer certificate against the trusted CSCAs, and its revocation.</summary>

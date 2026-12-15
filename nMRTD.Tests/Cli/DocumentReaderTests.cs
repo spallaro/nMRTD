@@ -264,6 +264,38 @@ public sealed class DocumentReaderTests
         Assert.Empty(report.FailedChecks());
     }
 
+    /// <summary>DG3 needs Terminal Authentication, so not reading it is normal.</summary>
+    [Fact]
+    public void ProtectedDataGroupIsNotMissing()
+    {
+        (ReadReport report, _) = Run(new SimulatedDocument().Build(), Mrz);
+
+        Assert.Equal("DG3", report.PassiveAuthentication.SignedNotRead);
+        Assert.Null(report.PassiveAuthentication.Missing);
+    }
+
+    /// <summary>A copy that hides DG15, to avoid Active Authentication, is reported; the exit code does not
+    /// change.</summary>
+    [Fact]
+    public void HiddenDataGroupIsReportedAsMissing()
+    {
+        SimulatedChip chip = new SimulatedDocument { ActiveAuthenticationKey = SimulatedDocument.RsaKey1024 }.Build();
+        chip.ApplicationFiles.Remove(PassportService.EF_DG15);
+
+        (ReadReport report, StringWriter log) = Run(chip, Mrz);
+
+        Assert.Equal("DG3 DG15", report.PassiveAuthentication.SignedNotRead);
+        Assert.Equal("DG15", report.PassiveAuthentication.Missing);
+        Assert.Contains("WARNING: EF.SOD lists DG15", log.ToString());
+        Assert.Equal("not-available", report.ActiveAuthentication.Status);
+        Assert.Equal(ExitCodes.Success, report.ExitCode());
+        var output = new MemoryStream();
+        ReportOutput.Write(report, new OutputOptions(false, false, true), OutputFormat.Text, output);
+        string text = System.Text.Encoding.UTF8.GetString(output.ToArray());
+        Assert.Contains("  Signed not read: DG3 DG15", text);
+        Assert.Contains("  Missing: DG15", text);
+    }
+
     [Fact]
     public void ProblemThatStoppedReadingWinsOverFailedChecks()
     {

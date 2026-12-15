@@ -147,6 +147,15 @@ public sealed class PassiveAuthenticationReport
 
     public string? DigestAlgorithm { get; set; }
 
+    /// <summary>The data groups that have a hash in EF.SOD and were not read, such as "DG3 DG4", or "none";
+    /// <c>null</c> if not checked.</summary>
+    public string? SignedNotRead { get; set; }
+
+    /// <summary>Those of <see cref="SignedNotRead"/> that a genuine chip should give: all but DG3 and DG4, which need
+    /// Terminal Authentication. <c>null</c> if there are none. A copy can hide DG14 or DG15 to avoid Chip or Active
+    /// Authentication.</summary>
+    public string? Missing { get; set; }
+
     public string? SignatureAlgorithm { get; set; }
 
     public string? Signer { get; set; }

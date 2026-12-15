@@ -334,6 +334,7 @@ Data groups:
 Passive authentication:
   Signature: valid
   Digest algorithm: SHA-256
+  Signed not read: DG3
   Signature algorithm: SHA256withRSA
   Signer: C=UT,O=nMRTD tests,CN=Document Signer
   CSCA: not-checked
@@ -403,6 +404,8 @@ The same document:
   "passiveAuthentication": {
     "signature": "valid",
     "digestAlgorithm": "SHA-256",
+    "signedNotRead": "DG3",
+    "missing": null,
     "signatureAlgorithm": "SHA256withRSA",
     "signer": "C=UT,O=nMRTD tests,CN=Document Signer",
     "error": null,
@@ -501,6 +504,8 @@ out:
 | `dataGroups[].informationError` | Why the data group could not be parsed (only with `--include-information`) |
 | `dataGroups[].raw` | The data group's bytes in Base64 (only with `--include-raw`) |
 | `passiveAuthentication.signature` | `"valid"`, `"invalid"`, `"error"` (for example an unsupported algorithm), `"skipped"` (`--skip-passive-authentication`), `"not-checked"` (reading stopped before) |
+| `passiveAuthentication.signedNotRead` | The data groups with a hash in EF.SOD that were not read (`"DG3 DG4"`), or `"none"`; `null` if not checked. DG3 and DG4 are normal: they need Terminal Authentication |
+| `passiveAuthentication.missing` | Those that the chip should have given (not DG3 and DG4), or `null`. A copied chip can hide DG14 or DG15 to avoid Chip or Active Authentication. It does not change the exit code |
 | `passiveAuthentication.digestAlgorithm`, `.signatureAlgorithm` | The EF.SOD algorithms |
 | `passiveAuthentication.signer` | The Document Signer certificate's subject |
 | `passiveAuthentication.error` | Why the signature could not be checked |
