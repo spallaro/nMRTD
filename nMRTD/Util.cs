@@ -815,18 +815,18 @@ public static class Util
     }
 
     /// <summary>Extracts a public key from a BC subject public key info structure.</summary>
+    /// <remarks>An RSA or DH public key is itself ASN.1, inside the bit string: if its integers are not minimally encoded
+    /// they are accepted, as in JMRTD (9ca4ddb1). Those of the domain parameters have already been read here, see
+    /// <c>LenientAsn1</c>.</remarks>
     /// <param name="subjectPublicKeyInfo">the BC subject public key info structure</param>
     /// <returns>a public key or <c>null</c></returns>
     public static AsymmetricKeyParameter? ToPublicKey(SubjectPublicKeyInfo subjectPublicKeyInfo)
     {
         try
         {
-            if (subjectPublicKeyInfo.Algorithm.Algorithm.Id == StandardizedDomainParametersOid)
-            {
-                return ToPublicKeyWithStandardizedDomainParameters(subjectPublicKeyInfo);
-            }
-            AsymmetricKeyParameter publicKey = PublicKeyFactory.CreateKey(subjectPublicKeyInfo);
-            return publicKey is ECPublicKeyParameters ecPublicKey ? WithCofactor(ecPublicKey) : publicKey;
+            return Io.LenientAsn1.Decode(
+                subjectPublicKeyInfo.PublicKey.GetOctets(),
+                keyBytes => ToPublicKeyOrThrow(new SubjectPublicKeyInfo(subjectPublicKeyInfo.Algorithm, keyBytes)));
         }
         catch (Exception)
         {
@@ -834,6 +834,16 @@ public static class Util
              * (see AbstractLDSFile.cs). */
             return null;
         }
+    }
+
+    private static AsymmetricKeyParameter ToPublicKeyOrThrow(SubjectPublicKeyInfo subjectPublicKeyInfo)
+    {
+        if (subjectPublicKeyInfo.Algorithm.Algorithm.Id == StandardizedDomainParametersOid)
+        {
+            return ToPublicKeyWithStandardizedDomainParameters(subjectPublicKeyInfo);
+        }
+        AsymmetricKeyParameter publicKey = PublicKeyFactory.CreateKey(subjectPublicKeyInfo);
+        return publicKey is ECPublicKeyParameters ecPublicKey ? WithCofactor(ecPublicKey) : publicKey;
     }
 
     /// <summary>

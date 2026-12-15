@@ -3,6 +3,20 @@
 nMRTD has its own version numbers, independent of JMRTD's; each release says which JMRTD and SCUBA
 code it is based on.
 
+## Unreleased
+
+Based on JMRTD 0.8.12-SNAPSHOT (`5222fa15`) and SCUBA 0.1.2.
+
+### Fixed
+
+- **Public keys with integers that have superfluous leading zeros are read**, as some documents write the
+  prime and the order in the explicit domain parameters of a P-521 key. Bouncy Castle rejects them:
+  `DG14File` and `CardAccessFile` threw, so that nothing in the file could be used, as did
+  `CardSecurityFile`, and `DG15File.GetPublicKey()` returned `null`. The files are still decoded strictly
+  first, and the bytes that Passive Authentication checks don't change. From JMRTD 0.8.12-SNAPSHOT, whose
+  remedy is a Bouncy Castle setting for the current thread; in .NET it would be for the whole process, so
+  here the integers are rewritten and decoded again.
+
 ## 0.10.0 (2026-12-04)
 
 Based on JMRTD 0.8.11 (`80dbf335`) and SCUBA 0.1.2.

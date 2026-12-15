@@ -206,12 +206,13 @@ name the commits that were ported.
 What is only in nMRTD is listed in
 [Coming from JMRTD](https://github.com/spallaro/nMRTD/wiki/Coming-from-JMRTD#only-in-nmrtd).
 
-Corrected here:
+Corrected, or done in another way:
 
 | Where | Difference |
 |---|---|
 | `PACEDomainParameterInfo.GetParameters` | Works, for EC and DH parameters; in JMRTD it can only throw. |
 | `ChipAuthenticationPublicKeyInfo` | A DH key with the order `q` is written as X9.42; JMRTD writes PKCS #3, which has no `q`. |
+| `LenientAsn1` | Integers with superfluous leading bytes are rewritten and decoded again; JMRTD relaxes Bouncy Castle for the current thread, which .NET can't do. |
 | `ReadBinaryAPDUSender` | "No response APDU" has the cause in `InnerException`; JMRTD drops it. |
 | `FingerImageInfo` | The right writer's palm is marked as right. |
 | `FaceImageInfo.FeaturePoint`, `StandardBiometricHeader`, `PADDataBlock` | Equality and hash codes by content. |

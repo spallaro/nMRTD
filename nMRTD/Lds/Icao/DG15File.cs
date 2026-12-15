@@ -71,13 +71,14 @@ public class DG15File : DataGroup
         }
     }
 
-    /// <summary>Constructs a public key from the given key bytes. Public keys of type RSA and EC in X.509 encoding are supported.</summary>
+    /// <summary>Constructs a public key from the given key bytes. Public keys of type RSA and EC in X.509 encoding are supported.
+    /// Integers that are not minimally encoded, for instance in explicit EC domain parameters, are accepted (JMRTD 9ca4ddb1).</summary>
     /// <param name="keyBytes">an X.509 encoded public key</param>
     /// <returns>a public key</returns>
     /// <exception cref="ArgumentException">when the bytes cannot be interpreted as a public key</exception>
     private static AsymmetricKeyParameter GetPublicKey(byte[] keyBytes)
     {
-        SubjectPublicKeyInfo subjectPublicKeyInfo = SubjectPublicKeyInfo.GetInstance(keyBytes);
+        SubjectPublicKeyInfo subjectPublicKeyInfo = Io.LenientAsn1.Decode(keyBytes, SubjectPublicKeyInfo.GetInstance);
         return Util.ToPublicKey(subjectPublicKeyInfo) ?? throw new ArgumentException("Could not decode public key");
     }
 

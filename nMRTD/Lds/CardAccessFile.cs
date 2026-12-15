@@ -45,8 +45,11 @@ public class CardAccessFile
         Asn1Set set;
         try
         {
-            var asn1In = new Asn1InputStream(inputStream);
-            Asn1Object? content = asn1In.ReadObject();
+            // Integers that are not minimally encoded, in the domain parameters of a key, made the whole file
+            // unreadable (JMRTD 9ca4ddb1, where only the key was lost).
+            using var buffer = new MemoryStream();
+            inputStream.CopyTo(buffer);
+            Asn1Object? content = Io.LenientAsn1.ReadObject(buffer.ToArray());
             if (content is not Asn1Set contentSet)
             {
                 throw new IOException($"Was expecting an Asn1Set, found {(content == null ? "no content" : content.GetType().Name)}");

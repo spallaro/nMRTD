@@ -182,9 +182,9 @@ public static class SignedDataUtil
 
         try
         {
-            using var stream = new MemoryStream(eContent.GetOctets(), writable: false);
-            var inputStream = new Asn1InputStream(stream);
-            return inputStream.ReadObject();
+            // The security infos of EF.CardSecurity may have integers that are not minimally encoded (JMRTD 9ca4ddb1).
+            // This is only about reading them: the signature covers the octets as they are.
+            return Io.LenientAsn1.ReadObject(eContent.GetOctets());
         }
         catch (IOException)
         {
