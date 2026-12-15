@@ -678,9 +678,10 @@ without reflection).
 | `nMRTD.Cli/DataGroupFields.cs` | The parsed data group information (`--include-information`) |
 | `nMRTD.Cli/ReadReport.cs` | The result and the failed checks |
 | `nMRTD.Cli/ReportOutput.cs` | Text, JSON and XML output, and `--share` |
-| `nMRTD.Cli/CscaTrustStore.cs` | Loading CSCA certificates and checking the Document Signer certificate (`--csca`) |
-| `nMRTD.Cli/ActiveAuthenticationVerifier.cs` | Verifying the Active Authentication signature |
 | `nMRTD.Cli/KeyDescription.cs` | Key algorithms and sizes in the result (`DH [2048 bit]`, `RSA [1024 bit]`, `EC [brainpoolP256r1]`) |
+
+The checks on the document (Passive, Chip and Active Authentication, `--csca`) are in the library, in
+`nMRTD.Verification`.
 
 The tests (`nMRTD.Tests/Cli`) run `DocumentReader` on a simulated chip, with Document Signer and CSCA
 certificates generated at run time, and check the options, the exit codes and the three outputs.

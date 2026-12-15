@@ -3,6 +3,28 @@
 nMRTD has its own version numbers, independent of JMRTD's; each release says which JMRTD and SCUBA
 code it is based on.
 
+## Unreleased
+
+### Added
+
+- **`nMRTD.Verification`: the checks on the document**, until now only in the command-line tool. They are not
+  part of JMRTD, and are kept apart from the ported code:
+  - `PassiveAuthentication.Verify` checks the hashes of the data groups, the signature of EF.SOD, the
+    Document Signer certificate and its revocation. `IsAuthentic` is the answer, and the result has the
+    outcome of each step.
+  - `CscaTrustStore` has the CSCA certificates that the application trusts, from certificates, master lists
+    and CRLs. None is included.
+  - `ChipAuthentication.Perform` chooses the key and runs the protocol, and then has the chip answer with the
+    new session keys, also if EF.COM had already been read.
+  - `ActiveAuthentication.Perform` sends a random challenge and verifies the signature (RSA and ECDSA).
+
+### Changed
+
+- The command-line tool uses `nMRTD.Verification`. If the content of EF.SOD is not the one that was signed
+  (exit code unchanged), the Document Signer certificate is now reported and checked too. An Active
+  Authentication answer that is not a signature at all, such as one longer than the key, is now a failed
+  check and no longer an unexpected error.
+
 ## 0.10.1 (2026-12-15)
 
 Based on JMRTD 0.8.12-SNAPSHOT (`5222fa15`) and SCUBA 0.1.2.

@@ -33,6 +33,7 @@ assumes the terms of ICAO Doc 9303 (MRZ, LDS, data groups, EF.SOD).
 | `nMRTD.SmartCards` | The port of SCUBA: APDUs, TLV, ATR, PC/SC |
 | `nMRTD.Io` | Buffers and stream helpers |
 | `nMRTD.Logging` | The log listeners |
+| `nMRTD.Verification` | The checks on the document; not ported, see [below](#the-checks-on-the-document) |
 
 The services are a chain, each adding to the one above it:
 
@@ -138,14 +139,25 @@ from the specifications.
   - Certificates have ECDSA signatures as `r‖s`, not DER; `CardVerifiableCertificate` converts them.
   - The key can stay in an HSM: `TerminalKeySigner` gets the data and returns the signature.
 - **Active Authentication.** `DoAA` returns the signature of the chip without verifying it.
-- **Passive Authentication** is not a protocol, and there is no method for it in the library: what to
-  trust is a decision of the application. The steps are in the
-  [wiki](https://github.com/spallaro/nMRTD/wiki/Passive-Authentication); a complete implementation, with
-  the CSCA certificates and the CRLs, is in the command-line tool (`nMRTD.Cli`).
+- **Passive Authentication** is not a protocol: it is in `nMRTD.Verification`.
 
 When a step with the chip fails, the exception is `CardServiceProtocolException`, with the number of the
 step. Wrong arguments, such as an incomplete certificate chain, are an `ArgumentException` or a plain
 `CardServiceException`.
+
+### The checks on the document
+
+JMRTD leaves them to the application. `nMRTD.Verification` has them: `PassiveAuthentication`,
+`CscaTrustStore`, `ChipAuthentication` and `ActiveAuthentication`. It is in the same assembly but is not
+ported code: it uses the rest of the library, and nothing in the rest of the library uses it. A test
+enforces this, so that the ported code stays comparable with JMRTD.
+
+- A false document gives a result, not an exception. Exceptions are for a lost connection.
+- `IsAuthentic` is strict, and always `false` without trusted CSCA certificates. A missing CRL is
+  reported but doesn't block.
+- `ChipAuthentication.Perform` sends its own READ BINARY as the proof. `PassportService` keeps the files
+  already read, so reading EF.COM again might not reach the chip, and a copy would pass. Without the check
+  of the MACs (`shouldCheckMac`) the outcome is never `Succeeded`.
 
 ## 5. LDS files
 

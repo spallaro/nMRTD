@@ -20,6 +20,7 @@ using nMRTD;
 using nMRTD.Cli;
 using nMRTD.Logging;
 using nMRTD.SmartCards;
+using nMRTD.Verification;
 
 return Run(args);
 

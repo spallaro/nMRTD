@@ -109,7 +109,7 @@ public static class ReportOutput
         }
         tree["dataGroups"] = dataGroups;
 
-        PassiveAuthenticationResult pa = report.PassiveAuthentication;
+        PassiveAuthenticationReport pa = report.PassiveAuthentication;
         tree["passiveAuthentication"] = new JsonObject
         {
             ["signature"] = pa.Signature,

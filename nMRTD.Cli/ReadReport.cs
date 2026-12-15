@@ -46,7 +46,7 @@ public sealed class ReadReport
 
     public List<DataGroupResult> DataGroups { get; } = [];
 
-    public PassiveAuthenticationResult PassiveAuthentication { get; } = new();
+    public PassiveAuthenticationReport PassiveAuthentication { get; } = new();
 
     public ProtocolResult ChipAuthentication { get; } = new();
 
@@ -140,7 +140,7 @@ public sealed class DataGroupResult(int number)
 }
 
 /// <summary>The EF.SOD signature check and the Document Signer certificate check against trusted CSCAs.</summary>
-public sealed class PassiveAuthenticationResult
+public sealed class PassiveAuthenticationReport
 {
     /// <summary>"valid", "invalid", "error", "skipped" (<c>--skip-passive-authentication</c>) or "not-checked".</summary>
     public string Signature { get; set; } = "not-checked";
@@ -160,7 +160,7 @@ public sealed class PassiveAuthenticationResult
 
     public string? CscaDetail { get; set; }
 
-    /// <summary>"not-revoked", "revoked", "no-crl", "crl-invalid" (see <see cref="CscaTrustStore.RevocationCheck"/>),
+    /// <summary>"not-revoked", "revoked", "no-crl", "crl-invalid" (see <see cref="Verification.RevocationStatus"/>),
     /// or "not-checked" (no CRL given, or the Document Signer certificate is not trusted).</summary>
     public string Revocation { get; set; } = "not-checked";
 

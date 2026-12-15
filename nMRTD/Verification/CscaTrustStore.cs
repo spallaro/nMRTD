@@ -16,15 +16,15 @@ using Org.BouncyCastle.Asn1.X509;
 using Org.BouncyCastle.X509;
 using Org.BouncyCastle.X509.Extension;
 
-namespace nMRTD.Cli;
+namespace nMRTD.Verification;
 
 /// <summary>
-/// Country Signing CA certificates the user trusts (<c>--csca</c>), and the check that a Document Signer
-/// certificate was issued by one of them: the last step of Passive Authentication (ICAO Doc 9303-12), which
-/// the library deliberately leaves to the application.
+/// The Country Signing CA certificates the application trusts, and the check that a Document Signer certificate was
+/// issued by one of them and is not revoked: the last step of Passive Authentication (ICAO Doc 9303-12). Which
+/// certificates to trust is the application's choice: none is included or downloaded.
 /// </summary>
 /// <remarks>
-/// Certificates are read from files (<c>.cer</c>, <c>.crt</c>, <c>.der</c>, <c>.pem</c>, DER or PEM, one or
+/// Not part of JMRTD. Certificates are read from files (<c>.cer</c>, <c>.crt</c>, <c>.der</c>, <c>.pem</c>, DER or PEM, one or
 /// more per file) or ICAO CSCA master lists (<c>.ml</c>). The signature of a master list itself is not
 /// verified: loading one means trusting where it came from. Certificate revocation lists (<c>.crl</c>, DER or
 /// PEM) published by the CSCAs are read too, and used to check that a Document Signer certificate is not
@@ -38,6 +38,8 @@ public sealed class CscaTrustStore
 
     private readonly List<X509Crl> crls = [];
 
+    private readonly List<string> warnings = [];
+
     /// <summary>The trusted CSCA certificates.</summary>
     public IReadOnlyList<X509Certificate> Certificates => certificates;
 
@@ -45,15 +47,19 @@ public sealed class CscaTrustStore
     public IReadOnlyList<X509Crl> Crls => crls;
 
     /// <summary>Files that were skipped, with the reason.</summary>
-    public List<string> Warnings { get; } = [];
+    public IReadOnlyList<string> Warnings => warnings;
 
+    /// <param name="certificates">the trusted CSCA certificates</param>
+    /// <param name="crls">certificate revocation lists of the CSCAs, if any</param>
     public CscaTrustStore(IEnumerable<X509Certificate> certificates, IEnumerable<X509Crl>? crls = null)
     {
         this.certificates.AddRange(certificates);
         this.crls.AddRange(crls ?? []);
     }
 
-    /// <summary>Loads the certificates from a file, or from every certificate and master list file in a folder.</summary>
+    /// <summary>Loads the certificates from a file, or from every certificate, master list and CRL file in a folder.
+    /// Files that cannot be read are skipped, see <see cref="Warnings"/>.</summary>
+    /// <param name="path">a file or a folder</param>
     /// <exception cref="FileNotFoundException">if <paramref name="path"/> is neither a file nor a folder</exception>
     public static CscaTrustStore Load(string path)
     {
@@ -91,7 +97,7 @@ public sealed class CscaTrustStore
                 ICollection<X509Crl> read = new X509CrlParser().ReadCrls(bytes);
                 if (read.Count == 0)
                 {
-                    Warnings.Add($"{file}: no certificate revocation list found");
+                    warnings.Add($"{file}: no certificate revocation list found");
                 }
                 crls.AddRange(read);
             }
@@ -100,7 +106,7 @@ public sealed class CscaTrustStore
                 certificates.AddRange(ReadMasterList(bytes, out int skipped));
                 if (skipped > 0)
                 {
-                    Warnings.Add($"{file}: {skipped} certificate(s) of the master list could not be read");
+                    warnings.Add($"{file}: {skipped} certificate(s) of the master list could not be read");
                 }
             }
             else
@@ -108,7 +114,7 @@ public sealed class CscaTrustStore
                 ICollection<X509Certificate> read = new X509CertificateParser().ReadCertificates(bytes);
                 if (read.Count == 0)
                 {
-                    Warnings.Add($"{file}: no certificate found");
+                    warnings.Add($"{file}: no certificate found");
                 }
                 certificates.AddRange(read);
             }
@@ -116,13 +122,16 @@ public sealed class CscaTrustStore
         catch (Exception e) when (e is IOException or ArgumentException or InvalidOperationException
             or Org.BouncyCastle.Security.Certificates.CertificateException or Org.BouncyCastle.Security.Certificates.CrlException)
         {
-            Warnings.Add($"{file}: {e.Message}");
+            warnings.Add($"{file}: {e.Message}");
         }
     }
 
     /// <summary>The certificates of an ICAO CSCA master list: CMS SignedData whose content
     /// (id-icao-cscaMasterList, 2.23.136.1.1.2) is a <c>CscaMasterList</c> (version, SET OF Certificate).
     /// Certificates that cannot be read are skipped and counted in <paramref name="skipped"/>.</summary>
+    /// <param name="encoded">the encoded master list</param>
+    /// <param name="skipped">the number of certificates that could not be read</param>
+    /// <exception cref="ArgumentException">if it is not a CSCA master list</exception>
     public static List<X509Certificate> ReadMasterList(byte[] encoded, out int skipped)
     {
         ContentInfo contentInfo = ContentInfo.GetInstance(Asn1Object.FromByteArray(encoded));
@@ -154,7 +163,7 @@ public sealed class CscaTrustStore
     /// <param name="Trusted">whether the certificate's signature verifies with a trusted CSCA's key</param>
     /// <param name="Csca">the CSCA certificate that verified it</param>
     /// <param name="Detail">why it is not trusted, or a note on the CSCA's validity</param>
-    public sealed record Verification(bool Trusted, X509Certificate? Csca, string Detail);
+    public sealed record DocumentSignerCheck(bool Trusted, X509Certificate? Csca, string Detail);
 
     /// <summary>
     /// Checks that <paramref name="documentSigner"/> was signed by a trusted CSCA: candidates are the CSCAs
@@ -162,7 +171,8 @@ public sealed class CscaTrustStore
     /// one; each is tried, since a country can have several CSCA keys under the same name. Validity dates are
     /// reported, not enforced: an expired document normally has an expired Document Signer certificate.
     /// </summary>
-    public Verification Verify(X509Certificate documentSigner)
+    /// <param name="documentSigner">the Document Signer certificate, from EF.SOD</param>
+    public DocumentSignerCheck CheckDocumentSigner(X509Certificate documentSigner)
     {
         X509Name issuer = documentSigner.IssuerDN;
         byte[]? authorityKeyId = AuthorityKeyIdentifier(documentSigner);
@@ -172,7 +182,7 @@ public sealed class CscaTrustStore
             .ToList();
         if (candidates.Count == 0)
         {
-            return new Verification(false, null, $"no trusted CSCA certificate for the issuer {issuer}");
+            return new DocumentSignerCheck(false, null, $"no trusted CSCA certificate for the issuer {issuer}");
         }
 
         foreach (X509Certificate csca in candidates)
@@ -183,7 +193,7 @@ public sealed class CscaTrustStore
                 string validity = csca.IsValid(documentSigner.NotBefore)
                     ? "the CSCA certificate was valid when the Document Signer certificate was issued"
                     : "the CSCA certificate was NOT valid when the Document Signer certificate was issued";
-                return new Verification(true, csca, validity);
+                return new DocumentSignerCheck(true, csca, validity);
             }
             catch (Exception)
             {
@@ -192,15 +202,14 @@ public sealed class CscaTrustStore
             }
         }
 
-        return new Verification(false, null,
+        return new DocumentSignerCheck(false, null,
             $"the signature does not verify with any of the {candidates.Count} trusted CSCA certificate(s) for {issuer}");
     }
 
     /// <summary>The outcome of the revocation check of a Document Signer certificate.</summary>
-    /// <param name="Status">"not-revoked", "revoked", "no-crl" (no CRL of its CSCA was read) or "crl-invalid" (the
-    /// CRLs of its CSCA do not verify with a trusted CSCA certificate)</param>
+    /// <param name="Status">the outcome</param>
     /// <param name="Detail">the CRL used (its dates) and, when revoked, the revocation date and reason</param>
-    public sealed record RevocationCheck(string Status, string Detail);
+    public sealed record RevocationCheck(RevocationStatus Status, string Detail);
 
     /// <summary>
     /// Checks <paramref name="documentSigner"/>, issued by the trusted <paramref name="csca"/>, against the CRLs of
@@ -209,6 +218,8 @@ public sealed class CscaTrustStore
     /// issued with the old one). The most recent such CRL is used. A CRL past its next update is still used, and
     /// that is reported.
     /// </summary>
+    /// <param name="documentSigner">the Document Signer certificate, from EF.SOD</param>
+    /// <param name="csca">the CSCA certificate that issued it, from <see cref="CheckDocumentSigner"/></param>
     public RevocationCheck CheckRevocation(X509Certificate documentSigner, X509Certificate csca)
     {
         X509Name issuer = csca.SubjectDN;
@@ -217,7 +228,7 @@ public sealed class CscaTrustStore
         {
             // A CRL covers only the certificates issued under its issuer's name (RFC 5280): after a CSCA name change
             // the CRL of the new name says nothing about certificates issued under the old one.
-            return new RevocationCheck("no-crl", crls.Count == 0
+            return new RevocationCheck(RevocationStatus.NoCrl, crls.Count == 0
                 ? "no CRL of the CSCA was given"
                 : $"no CRL issued under the name of the CSCA that issued the Document Signer certificate ({crls.Count} CRL(s) of another name given)");
         }
@@ -229,7 +240,7 @@ public sealed class CscaTrustStore
             .FirstOrDefault();
         if (crl == null)
         {
-            return new RevocationCheck("crl-invalid",
+            return new RevocationCheck(RevocationStatus.CrlInvalid,
                 $"the signature of the {ofIssuer.Count} CRL(s) of the CSCA does not verify with a trusted CSCA certificate");
         }
 
@@ -239,12 +250,12 @@ public sealed class CscaTrustStore
         X509CrlEntry? entry = crl.GetRevokedCertificate(documentSigner.SerialNumber);
         if (entry == null)
         {
-            return new RevocationCheck("not-revoked", $"not in the {dates}");
+            return new RevocationCheck(RevocationStatus.NotRevoked, $"not in the {dates}");
         }
         string reason = entry.GetExtensionValue(X509Extensions.ReasonCode) is { } reasonValue
             ? $", reason {ReasonName(CrlReason.GetInstance(X509ExtensionUtilities.FromExtensionValue(reasonValue)).IntValueExact)}"
             : "";
-        return new RevocationCheck("revoked", $"revoked on {entry.RevocationDate:yyyy-MM-dd}{reason}, in the {dates}");
+        return new RevocationCheck(RevocationStatus.Revoked, $"revoked on {entry.RevocationDate:yyyy-MM-dd}{reason}, in the {dates}");
     }
 
     /// <summary>The name of a CRL reason code (RFC 5280, 5.3.1).</summary>

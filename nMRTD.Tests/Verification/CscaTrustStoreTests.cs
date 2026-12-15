@@ -1,15 +1,13 @@
-using nMRTD.Cli;
 using nMRTD.Tests.Helpers;
-using Org.BouncyCastle.Crypto;
+using nMRTD.Verification;
 using Org.BouncyCastle.X509;
-using static nMRTD.Tests.EndToEnd.EndToEnd;
 using static nMRTD.Tests.Helpers.TestPki;
 
-namespace nMRTD.Tests.Cli;
+namespace nMRTD.Tests.Verification;
 
 /// <summary>
-/// The command-line tool's check that the Document Signer certificate was issued by a trusted CSCA
-/// (<see cref="CscaTrustStore"/>, <c>--csca</c>), with certificates generated at run time.
+/// The check that the Document Signer certificate was issued by a trusted CSCA and is not revoked
+/// (<see cref="CscaTrustStore"/>), with certificates generated at run time.
 /// </summary>
 public sealed class CscaTrustStoreTests : IDisposable
 {
@@ -29,7 +27,7 @@ public sealed class CscaTrustStoreTests : IDisposable
         Issuer csca = Csca(Utopia, Rsa(), signatureAlgorithm);
         var store = new CscaTrustStore([csca.Certificate]);
 
-        CscaTrustStore.Verification result = store.Verify(DocumentSigner(csca, Rsa().Public, signatureAlgorithm));
+        CscaTrustStore.DocumentSignerCheck result = store.CheckDocumentSigner(DocumentSigner(csca, Rsa().Public, signatureAlgorithm));
 
         Assert.True(result.Trusted);
         Assert.Same(csca.Certificate, result.Csca);
@@ -41,7 +39,7 @@ public sealed class CscaTrustStoreTests : IDisposable
     {
         Issuer csca = Csca(Utopia, Ec(), "SHA256WITHECDSA");
 
-        Assert.True(new CscaTrustStore([csca.Certificate]).Verify(DocumentSigner(csca, Ec().Public, "SHA256WITHECDSA")).Trusted);
+        Assert.True(new CscaTrustStore([csca.Certificate]).CheckDocumentSigner(DocumentSigner(csca, Ec().Public, "SHA256WITHECDSA")).Trusted);
     }
 
     [Fact]
@@ -52,8 +50,8 @@ public sealed class CscaTrustStoreTests : IDisposable
         // Without an authority key identifier both CSCAs are candidates; the right one is found either way.
         var store = new CscaTrustStore([oldKey.Certificate, newKey.Certificate]);
 
-        Assert.True(store.Verify(DocumentSigner(newKey, Rsa().Public, authorityKeyId: false)).Trusted);
-        Assert.True(store.Verify(DocumentSigner(oldKey, Rsa().Public, authorityKeyId: false)).Trusted);
+        Assert.True(store.CheckDocumentSigner(DocumentSigner(newKey, Rsa().Public, authorityKeyId: false)).Trusted);
+        Assert.True(store.CheckDocumentSigner(DocumentSigner(oldKey, Rsa().Public, authorityKeyId: false)).Trusted);
     }
 
     [Fact]
@@ -62,7 +60,7 @@ public sealed class CscaTrustStoreTests : IDisposable
         Issuer real = Csca(Utopia, Rsa());
         Issuer impostor = Csca(Utopia, Rsa());
 
-        CscaTrustStore.Verification result = new CscaTrustStore([impostor.Certificate]).Verify(DocumentSigner(real, Rsa().Public, authorityKeyId: false));
+        CscaTrustStore.DocumentSignerCheck result = new CscaTrustStore([impostor.Certificate]).CheckDocumentSigner(DocumentSigner(real, Rsa().Public, authorityKeyId: false));
 
         Assert.False(result.Trusted);
         Assert.Contains("does not verify", result.Detail);
@@ -77,8 +75,8 @@ public sealed class CscaTrustStoreTests : IDisposable
         Issuer real = Csca(Utopia, ec ? Ec() : Rsa(), signatureAlgorithm);
         Issuer impostor = Csca(Utopia, ec ? Ec() : Rsa(), signatureAlgorithm);
 
-        CscaTrustStore.Verification result = new CscaTrustStore([impostor.Certificate])
-            .Verify(DocumentSigner(real, (ec ? Ec() : Rsa()).Public, signatureAlgorithm, authorityKeyId: false));
+        CscaTrustStore.DocumentSignerCheck result = new CscaTrustStore([impostor.Certificate])
+            .CheckDocumentSigner(DocumentSigner(real, (ec ? Ec() : Rsa()).Public, signatureAlgorithm, authorityKeyId: false));
 
         Assert.False(result.Trusted);
     }
@@ -112,7 +110,7 @@ public sealed class CscaTrustStoreTests : IDisposable
     {
         Issuer csca = Csca(Utopia, Rsa(), rawSubjectKeyIdentifier: Convert.FromHexString("B5E23D3BA102A77B77B55B0E6AD37B8E9D434D2D"));
 
-        CscaTrustStore.Verification result = new CscaTrustStore([csca.Certificate]).Verify(DocumentSigner(csca, Rsa().Public));
+        CscaTrustStore.DocumentSignerCheck result = new CscaTrustStore([csca.Certificate]).CheckDocumentSigner(DocumentSigner(csca, Rsa().Public));
 
         Assert.True(result.Trusted, result.Detail);
     }
@@ -124,7 +122,7 @@ public sealed class CscaTrustStoreTests : IDisposable
         Issuer other = Csca(Utopia, Rsa());
 
         // The other CSCA's subject key identifier differs from the certificate's authority key identifier.
-        CscaTrustStore.Verification result = new CscaTrustStore([other.Certificate]).Verify(DocumentSigner(real, Rsa().Public));
+        CscaTrustStore.DocumentSignerCheck result = new CscaTrustStore([other.Certificate]).CheckDocumentSigner(DocumentSigner(real, Rsa().Public));
 
         Assert.False(result.Trusted);
         Assert.Contains("no trusted CSCA", result.Detail);
@@ -136,7 +134,7 @@ public sealed class CscaTrustStoreTests : IDisposable
         Issuer csca = Csca(Utopia, Rsa());
         Issuer elsewhere = Csca("C=XX, O=Elsewhere, CN=CSCA Elsewhere", Rsa());
 
-        CscaTrustStore.Verification result = new CscaTrustStore([elsewhere.Certificate]).Verify(DocumentSigner(csca, Rsa().Public));
+        CscaTrustStore.DocumentSignerCheck result = new CscaTrustStore([elsewhere.Certificate]).CheckDocumentSigner(DocumentSigner(csca, Rsa().Public));
 
         Assert.False(result.Trusted);
         Assert.Contains("no trusted CSCA certificate for the issuer", result.Detail);
@@ -147,8 +145,8 @@ public sealed class CscaTrustStoreTests : IDisposable
     {
         Issuer csca = Csca(Utopia, Rsa(), notBefore: Now.AddYears(-1), notAfter: Now.AddYears(5));
 
-        CscaTrustStore.Verification result = new CscaTrustStore([csca.Certificate])
-            .Verify(DocumentSigner(csca, Rsa().Public, notBefore: Now.AddYears(-3), notAfter: Now.AddYears(-2)));
+        CscaTrustStore.DocumentSignerCheck result = new CscaTrustStore([csca.Certificate])
+            .CheckDocumentSigner(DocumentSigner(csca, Rsa().Public, notBefore: Now.AddYears(-3), notAfter: Now.AddYears(-2)));
 
         Assert.True(result.Trusted);
         Assert.Contains("was NOT valid", result.Detail);
@@ -172,7 +170,7 @@ public sealed class CscaTrustStoreTests : IDisposable
         Assert.Equal(4, store.Certificates.Count);
         Assert.Single(store.Warnings); // broken.crt; readme.txt is not looked at
         Assert.Contains("broken.crt", store.Warnings[0]);
-        Assert.True(store.Verify(DocumentSigner(listed2, Rsa().Public)).Trusted);
+        Assert.True(store.CheckDocumentSigner(DocumentSigner(listed2, Rsa().Public)).Trusted);
     }
 
     [Fact]
@@ -190,37 +188,7 @@ public sealed class CscaTrustStoreTests : IDisposable
     public void MissingPathIsAnError() =>
         Assert.Throws<FileNotFoundException>(() => CscaTrustStore.Load(Path.Combine(folder, "missing")));
 
-    /// <summary>The whole flow on the simulated chip, with an EF.SOD signed by a Document Signer of a test CSCA.</summary>
-    [Theory]
-    [InlineData(true, "trusted")]
-    [InlineData(false, "untrusted")]
-    public void DocumentReaderChecksTheDocumentSigner(bool trustTheCsca, string expected)
-    {
-        Issuer csca = Csca(Utopia, Rsa());
-        AsymmetricCipherKeyPair signerKey = Rsa();
-        var document = new SimulatedDocument
-        {
-            DocumentSignerKey = signerKey.Private,
-            DocumentSignerCertificate = DocumentSigner(csca, signerKey.Public),
-        };
-        var store = new CscaTrustStore(trustTheCsca ? [csca.Certificate] : [Csca(Utopia, Rsa()).Certificate]);
-
-        (ReadReport report, StringWriter log) = DocumentReaderTests.Run(document.Build(), new AccessCredentials(AccessKeyMode.Mrz,
-            new BacKey(SimulatedDocument.DocumentNumber, SimulatedDocument.DateOfBirth, SimulatedDocument.DateOfExpiry), null), trustStore: store);
-
-        Assert.Equal("valid", report.PassiveAuthentication.Signature);
-        Assert.Equal(expected, report.PassiveAuthentication.Csca);
-        Assert.Equal(trustTheCsca ? ExitCodes.Success : ExitCodes.DocumentSignerNotTrusted, report.ExitCode());
-        Assert.True(report.PassiveAuthentication.SignerCertificateValidNow);
-        Assert.Contains(trustTheCsca ? "revocation is not checked: no certificate revocation list" : "Revocation is not checked: the Document Signer certificate is not trusted", log.ToString());
-        Assert.Equal("not-checked", report.PassiveAuthentication.Revocation);
-        if (trustTheCsca)
-        {
-            Assert.Contains("CN=CSCA Utopia", report.PassiveAuthentication.CscaSubject);
-        }
-    }
-
-    // ---- Revocation (certificate revocation lists in the --csca path) ----
+    // ---- Revocation (certificate revocation lists) ----
 
     [Fact]
     public void DocumentSignerNotInTheCrlIsNotRevoked()
@@ -232,7 +200,7 @@ public sealed class CscaTrustStoreTests : IDisposable
 
         CscaTrustStore.RevocationCheck check = store.CheckRevocation(signer, csca.Certificate);
 
-        Assert.Equal("not-revoked", check.Status);
+        Assert.Equal(RevocationStatus.NotRevoked, check.Status);
         Assert.Contains("not in the CRL of " + Now.AddDays(-1).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), check.Detail);
     }
 
@@ -245,7 +213,7 @@ public sealed class CscaTrustStoreTests : IDisposable
 
         CscaTrustStore.RevocationCheck check = store.CheckRevocation(signer, csca.Certificate);
 
-        Assert.Equal("revoked", check.Status);
+        Assert.Equal(RevocationStatus.Revoked, check.Status);
         Assert.Contains("revoked on " + Now.AddDays(-7).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), check.Detail);
         Assert.Contains("reason keyCompromise", check.Detail);
     }
@@ -259,7 +227,7 @@ public sealed class CscaTrustStoreTests : IDisposable
 
         CscaTrustStore.RevocationCheck check = store.CheckRevocation(DocumentSigner(csca, Rsa().Public), csca.Certificate);
 
-        Assert.Equal("no-crl", check.Status);
+        Assert.Equal(RevocationStatus.NoCrl, check.Status);
         Assert.Contains("1 CRL(s) of another name given", check.Detail);
     }
 
@@ -273,7 +241,7 @@ public sealed class CscaTrustStoreTests : IDisposable
         X509Certificate signer = DocumentSigner(oldName, Rsa().Public);
         var store = new CscaTrustStore([oldName.Certificate, newName.Certificate], [Crl(newName, revoked: signer)]);
 
-        Assert.Equal("no-crl", store.CheckRevocation(signer, oldName.Certificate).Status);
+        Assert.Equal(RevocationStatus.NoCrl, store.CheckRevocation(signer, oldName.Certificate).Status);
     }
 
     /// <summary>A CRL with the CSCA's name but signed with another key counts for nothing, even if it lists the
@@ -286,7 +254,7 @@ public sealed class CscaTrustStoreTests : IDisposable
         X509Certificate signer = DocumentSigner(csca, Rsa().Public);
         var store = new CscaTrustStore([csca.Certificate], [Crl(impostor, revoked: signer)]);
 
-        Assert.Equal("crl-invalid", store.CheckRevocation(signer, csca.Certificate).Status);
+        Assert.Equal(RevocationStatus.CrlInvalid, store.CheckRevocation(signer, csca.Certificate).Status);
     }
 
     /// <summary>After a key rollover the CRL is signed with the new key and also covers the certificates issued
@@ -299,7 +267,7 @@ public sealed class CscaTrustStoreTests : IDisposable
         X509Certificate signer = DocumentSigner(oldKey, Rsa().Public);
         var store = new CscaTrustStore([oldKey.Certificate, newKey.Certificate], [Crl(newKey, revoked: signer)]);
 
-        Assert.Equal("revoked", store.CheckRevocation(signer, oldKey.Certificate).Status);
+        Assert.Equal(RevocationStatus.Revoked, store.CheckRevocation(signer, oldKey.Certificate).Status);
     }
 
     [Fact]
@@ -311,8 +279,8 @@ public sealed class CscaTrustStoreTests : IDisposable
         X509Crl newer = Crl(csca, Now.AddDays(-1), Now.AddMonths(3), signer);
         var store = new CscaTrustStore([csca.Certificate], [newer, older]);
 
-        Assert.Equal("revoked", store.CheckRevocation(signer, csca.Certificate).Status);
-        Assert.Equal("not-revoked", new CscaTrustStore([csca.Certificate], [older]).CheckRevocation(signer, csca.Certificate).Status);
+        Assert.Equal(RevocationStatus.Revoked, store.CheckRevocation(signer, csca.Certificate).Status);
+        Assert.Equal(RevocationStatus.NotRevoked, new CscaTrustStore([csca.Certificate], [older]).CheckRevocation(signer, csca.Certificate).Status);
     }
 
     [Fact]
@@ -323,7 +291,7 @@ public sealed class CscaTrustStoreTests : IDisposable
 
         CscaTrustStore.RevocationCheck check = store.CheckRevocation(DocumentSigner(csca, Rsa().Public), csca.Certificate);
 
-        Assert.Equal("not-revoked", check.Status);
+        Assert.Equal(RevocationStatus.NotRevoked, check.Status);
         Assert.Contains("out of date", check.Detail);
     }
 
@@ -341,42 +309,6 @@ public sealed class CscaTrustStoreTests : IDisposable
         Assert.Equal(2, store.Crls.Count);
         Assert.Single(store.Certificates);
         Assert.Contains(store.Warnings, w => w.Contains("broken.crl", StringComparison.Ordinal));
-    }
-
-    /// <summary>The whole flow: a revoked Document Signer fails with -46; without a CRL revocation is not
-    /// checked.</summary>
-    [Theory]
-    [InlineData("revoked", ExitCodes.DocumentSignerRevoked)]
-    [InlineData("not-revoked", ExitCodes.Success)]
-    [InlineData("not-checked", ExitCodes.Success)]
-    public void DocumentReaderChecksTheRevocation(string revocation, int exitCode)
-    {
-        Issuer csca = Csca(Utopia, Rsa());
-        AsymmetricCipherKeyPair signerKey = Rsa();
-        X509Certificate signer = DocumentSigner(csca, signerKey.Public);
-        var document = new SimulatedDocument { DocumentSignerKey = signerKey.Private, DocumentSignerCertificate = signer };
-        X509Crl[] crls = revocation switch
-        {
-            "revoked" => [Crl(csca, revoked: signer)],
-            "not-revoked" => [Crl(csca)],
-            _ => [],
-        };
-
-        (ReadReport report, StringWriter log) = DocumentReaderTests.Run(document.Build(), new AccessCredentials(AccessKeyMode.Mrz,
-            new BacKey(SimulatedDocument.DocumentNumber, SimulatedDocument.DateOfBirth, SimulatedDocument.DateOfExpiry), null),
-            trustStore: new CscaTrustStore([csca.Certificate], crls));
-
-        Assert.Equal("trusted", report.PassiveAuthentication.Csca);
-        Assert.Equal(revocation, report.PassiveAuthentication.Revocation);
-        Assert.Equal(exitCode, report.ExitCode());
-        if (revocation == "revoked")
-        {
-            Assert.Equal([new FailedCheck(ExitCodes.DocumentSignerRevoked, "Document Signer certificate is revoked")], report.FailedChecks());
-        }
-        if (revocation == "not-checked")
-        {
-            Assert.Contains("revocation is not checked", log.ToString());
-        }
     }
 
     private static string ToPem(object pemObject)

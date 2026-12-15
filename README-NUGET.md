@@ -19,7 +19,8 @@ that the data is genuine and that the chip is not a copy.
 * **Extended Access Control**: **Chip Authentication** and **Terminal Authentication** (BSI TR-03110), with Card
   Verifiable certificates.
 * **Active Authentication**, to prove that the chip is not a copy.
-* **Passive Authentication**: the data group hashes and the EF.SOD signature (CMS), with RSA, RSASSA-PSS and ECDSA.
+* **Passive Authentication**: the data group hashes, the EF.SOD signature (RSA, RSASSA-PSS and ECDSA), the Document
+  Signer certificate against the CSCA certificates you trust, and its revocation.
 * **Data groups**: EF.COM, EF.SOD, EF.CardAccess, EF.CardSecurity, DG1 to DG7 and DG11 to DG16 (MRZ, face,
   fingerprints, iris, personal and document details, security infos).
 * **Biometrics**: ISO/IEC 19794 and ISO/IEC 39794 face, finger and iris records, in CBEFF structures.

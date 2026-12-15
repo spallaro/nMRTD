@@ -13,13 +13,9 @@ using System.Globalization;
 using nMRTD.Lds;
 using nMRTD.Lds.Icao;
 using nMRTD.SmartCards;
+using nMRTD.Verification;
 
-using Org.BouncyCastle.Asn1.Pkcs;
-using Org.BouncyCastle.Asn1.X509;
 using Org.BouncyCastle.Crypto;
-using Org.BouncyCastle.Crypto.Engines;
-using Org.BouncyCastle.Crypto.Signers;
-using Org.BouncyCastle.Security;
 
 namespace nMRTD.Cli;
 
@@ -431,85 +427,62 @@ public sealed class DocumentReader
             return;
         }
 
-        SortedDictionary<int, byte[]> storedHashes = sodFile.GetDataGroupHashes();
-        foreach ((int dgNumber, byte[] rawBytes) in dataGroupBytes)
+        PassiveAuthenticationResult result = Verification.PassiveAuthentication.Verify(sodFile, dataGroupBytes, TrustStore);
+        if (result.DataGroups.Values.Contains(DataGroupHashStatus.NotVerifiable))
         {
-            DataGroupResult dataGroup = report.DataGroups.First(d => d.Number == dgNumber);
-            if (!storedHashes.TryGetValue(dgNumber, out byte[]? expectedHash))
+            throw new ReadFailure(ExitCodes.UnexpectedError, $"The hashes in EF.SOD cannot be checked (digest algorithm {digestAlgorithm}).", null);
+        }
+
+        foreach ((int number, DataGroupHashStatus status) in result.DataGroups)
+        {
+            report.DataGroups.First(d => d.Number == number).Hash = status switch
             {
-                dataGroup.Hash = "not-in-sod";
-                _out.WriteLine($"DG{dgNumber}: no hash present in EF.SOD -- cannot verify.");
-                continue;
+                DataGroupHashStatus.Match => "match",
+                DataGroupHashStatus.Mismatch => "mismatch",
+                _ => "not-in-sod",
+            };
+            _out.WriteLine(status switch
+            {
+                DataGroupHashStatus.Match => $"DG{number}: hash matches EF.SOD ({result.DigestAlgorithm}).",
+                DataGroupHashStatus.Mismatch => $"DG{number}: HASH MISMATCH -- this data group does not match what is certified in EF.SOD!",
+                _ => $"DG{number}: no hash present in EF.SOD -- cannot verify.",
+            });
+        }
+
+        report.PassiveAuthentication.Signature = result.Signature switch
+        {
+            SodSignatureStatus.Valid => "valid",
+            SodSignatureStatus.Invalid => "invalid",
+            _ => "error",
+        };
+        report.PassiveAuthentication.SignatureAlgorithm = result.SignatureAlgorithm;
+        report.PassiveAuthentication.Error = result.SignatureDetail;
+        report.PassiveAuthentication.Signer = result.DocumentSigner?.SubjectDN.ToString();
+        report.PassiveAuthentication.SignerCertificateValidNow = result.DocumentSigner?.IsValidNow;
+        _out.WriteLine(result.Signature switch
+        {
+            SodSignatureStatus.Valid => $"EF.SOD signature is VALID ({result.SignatureAlgorithm}, signed by: {result.DocumentSigner!.SubjectDN}).",
+            SodSignatureStatus.Invalid when result.SignatureDetail != null => $"EF.SOD content-digest check failed: {result.SignatureDetail}",
+            SodSignatureStatus.Invalid => "EF.SOD signature is INVALID -- the security object may have been tampered with!",
+            _ when result.SignatureAlgorithm == null || result.DocumentSigner == null =>
+                "Could not determine the signature algorithm or document signing certificate; cannot verify the EF.SOD signature.",
+            _ => $"Could not verify the EF.SOD signature (algorithm '{result.SignatureAlgorithm}' not supported by this CLI): {result.SignatureDetail}",
+        });
+
+        DescribeDocumentSigner(result);
+    }
+
+    /// <summary>The check of the Document Signer certificate against the trusted CSCAs, and its revocation.</summary>
+    private void DescribeDocumentSigner(PassiveAuthenticationResult result)
+    {
+        if (result.DocumentSigner is not { } documentSigner)
+        {
+            if (TrustStore != null)
+            {
+                report.PassiveAuthentication.Csca = "no-certificate";
             }
-
-            byte[] actualHash = ComputeDigest(digestAlgorithm, rawBytes);
-            bool matches = actualHash.AsSpan().SequenceEqual(expectedHash);
-            dataGroup.Hash = matches ? "match" : "mismatch";
-            _out.WriteLine(matches
-                ? $"DG{dgNumber}: hash matches EF.SOD ({digestAlgorithm})."
-                : $"DG{dgNumber}: HASH MISMATCH -- this data group does not match what is certified in EF.SOD!");
-        }
-
-        // The content-hash-vs-messageDigest-attribute check (RFC 5652 5.4) happens as a side effect of
-        // GetEContent() itself, which throws if the two don't agree -- see SignedDataUtil.GetEContent's remarks.
-        byte[] eContent;
-        try
-        {
-            eContent = sodFile.GetEContent();
-        }
-        catch (IOException e)
-        {
-            // The content does not match the message digest signed in EF.SOD: the signed content was changed.
-            report.PassiveAuthentication.Signature = "invalid";
-            report.PassiveAuthentication.Error = e.Message;
-            _out.WriteLine($"EF.SOD content-digest check failed: {e.Message}");
             return;
         }
-
-        byte[] encryptedDigest = sodFile.GetEncryptedDigest();
-        string? digestEncryptionAlgorithm = sodFile.GetDigestEncryptionAlgorithm();
-        var docSigningCertificate = sodFile.GetDocSigningCertificate();
-
-        report.PassiveAuthentication.SignatureAlgorithm = digestEncryptionAlgorithm;
-        report.PassiveAuthentication.Signer = docSigningCertificate?.SubjectDN.ToString();
-        if (docSigningCertificate != null)
-        {
-            report.PassiveAuthentication.SignerCertificateValidNow = docSigningCertificate.IsValidNow;
-        }
-        else if (TrustStore != null)
-        {
-            report.PassiveAuthentication.Csca = "no-certificate";
-        }
-
-        if (digestEncryptionAlgorithm == null || docSigningCertificate == null)
-        {
-            report.PassiveAuthentication.Signature = "error";
-            report.PassiveAuthentication.Error = "no signature algorithm or document signing certificate";
-            _out.WriteLine("Could not determine the signature algorithm or document signing certificate; cannot verify the EF.SOD signature.");
-            return;
-        }
-
-        try
-        {
-            AsymmetricKeyParameter publicKey = docSigningCertificate.GetPublicKey();
-            (ISigner verifier, string algorithmDescription) = CreateSodSignatureVerifier(sodFile, digestEncryptionAlgorithm);
-            verifier.Init(forSigning: false, publicKey);
-            verifier.BlockUpdate(eContent, 0, eContent.Length);
-            bool signatureValid = verifier.VerifySignature(encryptedDigest);
-            report.PassiveAuthentication.Signature = signatureValid ? "valid" : "invalid";
-            report.PassiveAuthentication.SignatureAlgorithm = algorithmDescription;
-
-            _out.WriteLine(signatureValid
-                ? $"EF.SOD signature is VALID ({algorithmDescription}, signed by: {docSigningCertificate.SubjectDN})."
-                : "EF.SOD signature is INVALID -- the security object may have been tampered with!");
-        }
-        catch (Exception e)
-        {
-            report.PassiveAuthentication.Signature = "error";
-            report.PassiveAuthentication.Error = e.Message;
-            _out.WriteLine($"Could not verify the EF.SOD signature (algorithm '{digestEncryptionAlgorithm}' not supported by this CLI): {e.Message}");
-        }
-
         if (TrustStore == null)
         {
             _out.WriteLine(
@@ -519,66 +492,51 @@ public sealed class DocumentReader
             return;
         }
 
-        CscaTrustStore.Verification verification;
-        try
+        report.PassiveAuthentication.Csca = result.DocumentSignerStatus switch
         {
-            verification = TrustStore.Verify(docSigningCertificate);
-        }
-        catch (Exception e)
+            DocumentSignerStatus.Trusted => "trusted",
+            DocumentSignerStatus.Untrusted => "untrusted",
+            _ => "error",
+        };
+        report.PassiveAuthentication.CscaSubject = result.Csca?.SubjectDN.ToString();
+        report.PassiveAuthentication.CscaDetail = result.DocumentSignerDetail;
+        _out.WriteLine(result.DocumentSignerStatus switch
         {
-            report.PassiveAuthentication.Csca = "error";
-            report.PassiveAuthentication.CscaDetail = e.Message;
-            _out.WriteLine($"Could not check the Document Signer certificate against the trusted CSCAs: {e.Message}");
+            DocumentSignerStatus.Trusted => $"Document Signer certificate is issued by the trusted CSCA {result.Csca!.SubjectDN} ({result.DocumentSignerDetail}).",
+            DocumentSignerStatus.Untrusted => $"Document Signer certificate is NOT issued by a trusted CSCA: {result.DocumentSignerDetail}.",
+            _ => $"Could not check the Document Signer certificate against the trusted CSCAs: {result.DocumentSignerDetail}",
+        });
+        if (result.DocumentSignerStatus == DocumentSignerStatus.NotVerifiable)
+        {
             return;
         }
+        _out.WriteLine(documentSigner.IsValidNow
+            ? $"Document Signer certificate valid until {documentSigner.NotAfter:yyyy-MM-dd}."
+            : $"Document Signer certificate expired on {documentSigner.NotAfter:yyyy-MM-dd} (normal for an expired document).");
 
-        report.PassiveAuthentication.Csca = verification.Trusted ? "trusted" : "untrusted";
-        report.PassiveAuthentication.CscaSubject = verification.Csca?.SubjectDN.ToString();
-        report.PassiveAuthentication.CscaDetail = verification.Detail;
-        if (verification.Trusted)
+        if (result.Revocation == RevocationStatus.NotChecked)
         {
-            _out.WriteLine($"Document Signer certificate is issued by the trusted CSCA {verification.Csca!.SubjectDN} ({verification.Detail}).");
-        }
-        else
-        {
-            _out.WriteLine($"Document Signer certificate is NOT issued by a trusted CSCA: {verification.Detail}.");
-        }
-        _out.WriteLine(docSigningCertificate.IsValidNow
-            ? $"Document Signer certificate valid until {docSigningCertificate.NotAfter:yyyy-MM-dd}."
-            : $"Document Signer certificate expired on {docSigningCertificate.NotAfter:yyyy-MM-dd} (normal for an expired document).");
-        CheckRevocation(docSigningCertificate, verification);
-    }
-
-    /// <summary>The revocation of a trusted Document Signer certificate, from the CRLs in the <c>--csca</c> path.</summary>
-    private void CheckRevocation(Org.BouncyCastle.X509.X509Certificate documentSigner, CscaTrustStore.Verification verification)
-    {
-        if (!verification.Trusted || TrustStore!.Crls.Count == 0)
-        {
-            _out.WriteLine(verification.Trusted
+            _out.WriteLine(result.DocumentSignerStatus == DocumentSignerStatus.Trusted
                 ? "NOTE: revocation is not checked: no certificate revocation list (.crl) in the --csca path."
                 : "Revocation is not checked: the Document Signer certificate is not trusted.");
             return;
         }
-
-        CscaTrustStore.RevocationCheck check;
-        try
+        if (result.Revocation == RevocationStatus.NoCrl)
         {
-            check = TrustStore.CheckRevocation(documentSigner, verification.Csca!);
-        }
-        catch (Exception e)
-        {
-            check = new CscaTrustStore.RevocationCheck("crl-invalid", e.Message);
-        }
-        if (check.Status == "no-crl")
-        {
-            _out.WriteLine($"No CRL of {verification.Csca!.SubjectDN}; CRLs given: "
+            _out.WriteLine($"No CRL of {result.Csca!.SubjectDN}; CRLs given: "
                 + string.Join("; ", TrustStore.Crls.Select(crl => crl.IssuerDN.ToString()).Distinct()) + ".");
         }
-        report.PassiveAuthentication.Revocation = check.Status;
-        report.PassiveAuthentication.RevocationDetail = check.Detail;
-        _out.WriteLine(check.Status == "revoked"
-            ? $"Document Signer certificate is REVOKED: {check.Detail}."
-            : $"Revocation: {check.Status} ({check.Detail}).");
+        report.PassiveAuthentication.Revocation = result.Revocation switch
+        {
+            RevocationStatus.Revoked => "revoked",
+            RevocationStatus.NotRevoked => "not-revoked",
+            RevocationStatus.NoCrl => "no-crl",
+            _ => "crl-invalid",
+        };
+        report.PassiveAuthentication.RevocationDetail = result.RevocationDetail;
+        _out.WriteLine(result.Revocation == RevocationStatus.Revoked
+            ? $"Document Signer certificate is REVOKED: {result.RevocationDetail}."
+            : $"Revocation: {report.PassiveAuthentication.Revocation} ({result.RevocationDetail}).");
     }
 
     /// <summary>
@@ -629,39 +587,8 @@ public sealed class DocumentReader
     }
 
     /// <summary>
-    /// Creates the verifier for the EF.SOD signature. For RSASSA-PSS, <see cref="SODFile.GetDigestEncryptionAlgorithm"/>
-    /// only returns the generic name "SSAwithRSA/PSS" (as JMRTD does); the hash algorithm, the MGF1 hash and the
-    /// salt length come from the algorithm parameters in the signer info.
-    /// </summary>
-    private (ISigner Verifier, string Description) CreateSodSignatureVerifier(SODFile sodFile, string digestEncryptionAlgorithm)
-    {
-        RsassaPssParameters? pssParameters = sodFile.GetDigestEncryptionAlgorithmParams();
-        if (pssParameters == null)
-        {
-            return (SignerUtilities.GetSigner(digestEncryptionAlgorithm), digestEncryptionAlgorithm);
-        }
-
-        if (!PkcsObjectIdentifiers.IdMgf1.Equals(pssParameters.MaskGenAlgorithm.Algorithm))
-        {
-            throw new NotSupportedException($"Unsupported RSASSA-PSS mask generation function {pssParameters.MaskGenAlgorithm.Algorithm}");
-        }
-        if (!pssParameters.TrailerField.HasValue(1))
-        {
-            throw new NotSupportedException($"Unsupported RSASSA-PSS trailer field {pssParameters.TrailerField}");
-        }
-
-        IDigest contentDigest = DigestUtilities.GetDigest(pssParameters.HashAlgorithm.Algorithm);
-        IDigest mgfDigest = DigestUtilities.GetDigest(AlgorithmIdentifier.GetInstance(pssParameters.MaskGenAlgorithm.Parameters).Algorithm);
-        int saltLength = pssParameters.SaltLength.IntValueExact;
-        var verifier = new PssSigner(new RsaBlindedEngine(), contentDigest, mgfDigest, saltLength, PssSigner.TrailerImplicit);
-        return (verifier, $"RSASSA-PSS, {contentDigest.AlgorithmName}, MGF1 {mgfDigest.AlgorithmName}, salt {saltLength} bytes");
-    }
-
-    /// <summary>
-    /// Performs EAC Chip Authentication (BSI TR-03110 / ICAO Doc 9303-11, 6.2) with the chip's key from DG14,
-    /// then reads EF.COM, which has not been read before, over the restarted secure messaging channel: the
-    /// read only succeeds if the chip holds the private key matching the DG14 public key. DG14's own
-    /// integrity is covered by Passive Authentication, which runs first.
+    /// Performs Chip Authentication with the chip's key from DG14 (<see cref="Verification.ChipAuthentication"/>). DG14's
+    /// own integrity is covered by Passive Authentication, which runs first.
     /// </summary>
     private void PerformChipAuthentication(PassportService passportService, byte[]? dg14Bytes)
     {
@@ -674,108 +601,102 @@ public sealed class DocumentReader
             return;
         }
 
-        IReadOnlyCollection<SecurityInfo> securityInfos = new DG14File(new MemoryStream(dg14Bytes)).GetSecurityInfos();
-        List<ChipAuthenticationPublicKeyInfo> publicKeyInfos = securityInfos.OfType<ChipAuthenticationPublicKeyInfo>().ToList();
-        List<ChipAuthenticationInfo> chipAuthenticationInfos = securityInfos.OfType<ChipAuthenticationInfo>().ToList();
-        if (publicKeyInfos.Count == 0)
+        var dg14 = new DG14File(new MemoryStream(dg14Bytes));
+        ChipAuthenticationPublicKeyInfo? publicKeyInfo = Verification.ChipAuthentication.SelectKey(dg14, out ChipAuthenticationInfo? protocolInfo);
+        if (publicKeyInfo == null)
         {
             _out.WriteLine("DG14 has no ChipAuthenticationPublicKeyInfo; Chip Authentication is not available on this document.");
             return;
         }
 
-        // Use the first public key, with the ChipAuthenticationInfo of the same key ID. With a single
-        // ChipAuthenticationInfo and no key IDs, that one applies; without any, the protocol is inferred from
-        // the public key's OID (as JMRTD does).
-        ChipAuthenticationPublicKeyInfo publicKeyInfo = publicKeyInfos[0];
-        ChipAuthenticationInfo? chipAuthenticationInfo =
-            chipAuthenticationInfos.FirstOrDefault(info => Equals(info.GetKeyId(), publicKeyInfo.GetKeyId()))
-            ?? (chipAuthenticationInfos.Count == 1 ? chipAuthenticationInfos[0] : null);
-
-        string protocol = chipAuthenticationInfo?.GetProtocolOIDString() ?? "inferred from the public key";
-        report.ChipAuthentication.Protocol = chipAuthenticationInfo?.GetObjectIdentifier() ?? publicKeyInfo.GetObjectIdentifier();
-        report.ChipAuthentication.ProtocolName = chipAuthenticationInfo?.GetProtocolOIDString() ?? publicKeyInfo.GetProtocolOIDString();
+        report.ChipAuthentication.Protocol = protocolInfo?.GetObjectIdentifier() ?? publicKeyInfo.GetObjectIdentifier();
+        report.ChipAuthentication.ProtocolName = protocolInfo?.GetProtocolOIDString() ?? publicKeyInfo.GetProtocolOIDString();
         report.ChipAuthentication.PublicKey = KeyDescription.Of(publicKeyInfo.GetSubjectPublicKey());
         _out.WriteLine(
-            $"Performing Chip Authentication (protocol {protocol}, chip key {report.ChipAuthentication.PublicKey}"
+            $"Performing Chip Authentication (protocol {protocolInfo?.GetProtocolOIDString() ?? "inferred from the public key"}, "
+            + $"chip key {report.ChipAuthentication.PublicKey}"
             + $"{(publicKeyInfo.GetKeyId() is { } keyId ? $", key ID {keyId}" : "")})...");
 
+        Exception? error;
         try
         {
-            passportService.DoEACCA(
-                publicKeyInfo.GetKeyId(),
-                chipAuthenticationInfo?.GetObjectIdentifier(),
-                publicKeyInfo.GetObjectIdentifier(),
-                publicKeyInfo.GetSubjectPublicKey());
-
-            byte[] comBytes = ReadFileBytes(passportService, PassportService.EF_COM);
-            report.ChipAuthentication.Status = "succeeded";
-            _out.WriteLine(
-                $"Chip Authentication succeeded: EF.COM ({comBytes.Length} bytes) was read with the new "
-                + "session keys, so the chip holds the private key for the DG14 public key.");
-            DescribeCom(comBytes);
+            ChipAuthenticationResult result = Verification.ChipAuthentication.Perform(passportService, dg14);
+            error = result.Error;
+            if (result.Status == ChipProofStatus.Succeeded)
+            {
+                byte[] comBytes = ReadFileBytes(passportService, PassportService.EF_COM);
+                report.ChipAuthentication.Status = "succeeded";
+                _out.WriteLine(
+                    $"Chip Authentication succeeded: EF.COM ({comBytes.Length} bytes) was read with the new "
+                    + "session keys, so the chip holds the private key for the DG14 public key.");
+                DescribeCom(comBytes);
+                return;
+            }
         }
         catch (Exception e)
         {
-            report.ChipAuthentication.Status = "failed";
-            report.ChipAuthentication.Error = e.Message;
-            _out.WriteLine($"Chip Authentication FAILED: {e.GetType().Name}: {e.Message}");
-            for (Exception? inner = e.InnerException; inner != null; inner = inner.InnerException)
-            {
-                _out.WriteLine($"  caused by {inner.GetType().Name}: {inner.Message}");
-            }
+            error = e; // The connection was lost.
+        }
+
+        report.ChipAuthentication.Status = "failed";
+        report.ChipAuthentication.Error = error?.Message;
+        _out.WriteLine($"Chip Authentication FAILED: {error?.GetType().Name}: {error?.Message}");
+        for (Exception? inner = error?.InnerException; inner != null; inner = inner.InnerException)
+        {
+            _out.WriteLine($"  caused by {inner.GetType().Name}: {inner.Message}");
         }
     }
 
     /// <summary>
-    /// Performs Active Authentication (ICAO Doc 9303-11, 6.1) with the DG15 key: sends a random challenge and
-    /// verifies the chip's signature, which shows that the chip holds the private key matching DG15 (and so is
-    /// not a copy). DG15's integrity is covered by Passive Authentication.
+    /// Performs Active Authentication with the DG15 key (<see cref="Verification.ActiveAuthentication"/>). DG15's
+    /// integrity is covered by Passive Authentication.
     /// </summary>
     private void PerformActiveAuthentication(byte[]? dg15Bytes, byte[]? dg14Bytes)
     {
         _out.WriteLine();
         _out.WriteLine("=== Active Authentication ===");
 
-        AsymmetricKeyParameter? publicKey = dg15Bytes == null ? null : new DG15File(new MemoryStream(dg15Bytes)).GetPublicKey();
+        DG15File? dg15 = dg15Bytes == null ? null : new DG15File(new MemoryStream(dg15Bytes));
+        AsymmetricKeyParameter? publicKey = dg15?.GetPublicKey();
         if (publicKey == null)
         {
-            _out.WriteLine(dg15Bytes == null
+            _out.WriteLine(dg15 == null
                 ? "DG15 not present; Active Authentication is not available on this document."
                 : "The DG15 public key could not be decoded; Active Authentication is not available.");
             return;
         }
 
-        string? signatureAlgorithmOid = dg14Bytes == null ? null
-            : new DG14File(new MemoryStream(dg14Bytes)).GetSecurityInfos().OfType<ActiveAuthenticationInfo>().FirstOrDefault()?.GetSignatureAlgorithmOID();
-        byte[] challenge = new byte[8];
-        System.Security.Cryptography.RandomNumberGenerator.Fill(challenge);
+        DG14File? dg14 = dg14Bytes == null ? null : new DG14File(new MemoryStream(dg14Bytes));
         report.ActiveAuthentication.PublicKey = KeyDescription.Of(publicKey);
         _out.WriteLine($"Performing Active Authentication (key {report.ActiveAuthentication.PublicKey})...");
 
-        byte[] response;
+        ActiveAuthenticationResult result;
         try
         {
-            response = passportService.DoAA(publicKey, null, signatureAlgorithmOid ?? "", challenge).GetResponse() ?? [];
+            result = Verification.ActiveAuthentication.Perform(passportService, dg15, dg14);
         }
         catch (Exception e)
         {
+            result = new ActiveAuthenticationResult(ChipProofStatus.Failed, Error: e); // The connection was lost.
+        }
+        if (result.Error != null)
+        {
             // Not a wrong signature: the challenge got no usable answer (for example the secure channel was
-            // already lost), which says nothing about whether the chip is a copy.
+            // already lost), which does not show that the chip is a copy.
             report.ActiveAuthentication.Status = "error";
-            report.ActiveAuthentication.Error = e.Message;
-            _out.WriteLine($"Active Authentication could not be completed: the chip did not answer the challenge ({e.Message}).");
+            report.ActiveAuthentication.Error = result.Error.Message;
+            _out.WriteLine($"Active Authentication could not be completed: the chip did not answer the challenge ({result.Error.Message}).");
             return;
         }
 
-        ActiveAuthenticationVerifier.Result result = ActiveAuthenticationVerifier.Verify(publicKey, signatureAlgorithmOid, challenge, response);
         report.ActiveAuthentication.Protocol = result.Algorithm;
-        switch (result.Valid)
+        switch (result.Status)
         {
-            case true:
+            case ChipProofStatus.Succeeded:
                 report.ActiveAuthentication.Status = "succeeded";
                 _out.WriteLine($"Active Authentication succeeded ({result.Algorithm}): the chip signed the challenge with the private key for the DG15 public key.");
                 break;
-            case false:
+            case ChipProofStatus.Failed:
                 report.ActiveAuthentication.Status = "failed";
                 report.ActiveAuthentication.Error = "signature does not verify";
                 _out.WriteLine($"Active Authentication FAILED ({result.Algorithm}): the signature does not verify with the DG15 public key -- the chip may be a copy!");
@@ -801,14 +722,5 @@ public sealed class DocumentReader
         {
             _out.WriteLine($"EF.COM could not be parsed ({e.Message}).");
         }
-    }
-
-    private byte[] ComputeDigest(string digestAlgorithm, byte[] data)
-    {
-        IDigest digest = DigestUtilities.GetDigest(digestAlgorithm);
-        digest.BlockUpdate(data, 0, data.Length);
-        byte[] result = new byte[digest.GetDigestSize()];
-        digest.DoFinal(result, 0);
-        return result;
     }
 }

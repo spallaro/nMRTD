@@ -4,6 +4,7 @@ using nMRTD.SmartCards;
 using nMRTD.Cli;
 using nMRTD.Lds;
 using nMRTD.Tests.Helpers;
+using nMRTD.Verification;
 using static nMRTD.Tests.EndToEnd.EndToEnd;
 
 namespace nMRTD.Tests.Cli;
@@ -270,18 +271,6 @@ public sealed class DocumentReaderTests
         report.DataGroups.Add(new DataGroupResult(1) { Present = true, Hash = "mismatch" });
 
         Assert.Equal(ExitCodes.CommunicationError, report.ExitCode());
-    }
-
-    [Fact]
-    public void EcdsaResponseWithoutTheHashAlgorithmIsUnverifiable() =>
-        Assert.Null(ActiveAuthenticationVerifier.Verify(SimulatedDocument.GenerateEc(12).Public, null, new byte[8], new byte[64]).Valid);
-
-    [Fact]
-    public void EmptyResponseIsNeverValid()
-    {
-        Assert.False(ActiveAuthenticationVerifier.Verify(SimulatedDocument.RsaKey1024.Public, null, new byte[8], []).Valid);
-        Assert.False(ActiveAuthenticationVerifier.Verify(SimulatedDocument.GenerateEc(12).Public,
-            ActiveAuthenticationInfo.ECDSA_PLAIN_SHA256_OID, new byte[8], []).Valid);
     }
 
     /// <summary>A malformed EF.CardAccess offers no PACE: with the MRZ the tool falls back to BAC, a CAN cannot be
