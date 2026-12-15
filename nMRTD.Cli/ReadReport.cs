@@ -121,14 +121,15 @@ public sealed class DataGroupResult(int number)
 {
     public int Number { get; } = number;
 
-    public bool Present { get; set; }
+    /// <summary>Whether the document has it, or <c>null</c> if that is not known because reading it failed.</summary>
+    public bool? Present { get; set; }
 
     public int Length { get; set; }
 
     /// <summary>"match", "mismatch", "not-in-sod", or <c>null</c> if not checked.</summary>
     public string? Hash { get; set; }
 
-    /// <summary>The data group's bytes as read, or <c>null</c> if not present.</summary>
+    /// <summary>The data group's bytes as read, or <c>null</c> if not present or not read.</summary>
     public byte[]? Content { get; set; }
 
     /// <summary>The parsed information (<see cref="DataGroupFields"/>), or <c>null</c> without a parser.</summary>

@@ -83,7 +83,7 @@ public static class ReportOutput
                 ["number"] = dataGroup.Number,
                 ["present"] = dataGroup.Present,
             };
-            if (dataGroup.Present)
+            if (dataGroup.Present == true)
             {
                 node["length"] = dataGroup.Length;
                 node["hash"] = dataGroup.Hash;
@@ -364,7 +364,11 @@ public static class ReportOutput
                     }
                     if (key == "dataGroups" && itemObject["number"] is JsonValue number)
                     {
-                        if (Scalar(itemObject["present"]) != "true")
+                        if (itemObject["present"] == null)
+                        {
+                            text.Append(pad).Append("  DG").Append(Scalar(number)).AppendLine(": read failed");
+                        }
+                        else if (Scalar(itemObject["present"]) != "true")
                         {
                             text.Append(pad).Append("  DG").Append(Scalar(number)).AppendLine(": not present");
                         }

@@ -16,6 +16,9 @@ Based on JMRTD 0.8.12-SNAPSHOT (`5222fa15`) and SCUBA 0.1.2.
   first, and the bytes that Passive Authentication checks don't change. From JMRTD 0.8.12-SNAPSHOT, whose
   remedy is a Bouncy Castle setting for the current thread; in .NET it would be for the whole process, so
   here the integers are rewritten and decoded again.
+- **The command-line tool no longer reports as not present a data group whose reading failed**, for example
+  because the document was moved (exit code `-30`). The text says `read failed`; `present` is `null` in JSON
+  and left out of the XML, where it was `false`.
 
 ## 0.10.0 (2026-12-04)
 

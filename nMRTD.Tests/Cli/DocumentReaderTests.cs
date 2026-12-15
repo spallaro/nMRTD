@@ -1,3 +1,5 @@
+using System.Text;
+using System.Text.Json;
 using nMRTD.SmartCards;
 using nMRTD.Cli;
 using nMRTD.Lds;
@@ -50,8 +52,8 @@ public sealed class DocumentReaderTests
 
         Assert.Equal("BAC", report.AccessProtocol);
         Assert.Equal("3B80800101", report.Atr);
-        Assert.Equal([1, 2], report.DataGroups.Where(d => d.Present).Select(d => d.Number));
-        Assert.All(report.DataGroups.Where(d => d.Present), d => Assert.Equal("match", d.Hash));
+        Assert.Equal([1, 2], report.DataGroups.Where(d => d.Present == true).Select(d => d.Number));
+        Assert.All(report.DataGroups.Where(d => d.Present == true), d => Assert.Equal("match", d.Hash));
         Assert.DoesNotContain(report.DataGroups, d => d.Number is 3 or 4); // need Terminal Authentication
         Assert.Equal("valid", report.PassiveAuthentication.Signature);
         Assert.Equal("not-checked", report.PassiveAuthentication.Csca);
@@ -325,5 +327,34 @@ public sealed class DocumentReaderTests
 
         Assert.Equal(ExitCodes.CommunicationError, report.ExitCode());
         Assert.StartsWith("DG1 could not be read", report.Error);
+    }
+
+    /// <summary>A data group whose read failed is not reported as not present, in any format: whether the document has
+    /// it is not known.</summary>
+    [Fact]
+    public void FailedDataGroupReadIsNotReportedAsAbsent()
+    {
+        SimulatedChip chip = new SimulatedDocument().Build();
+        chip.CorruptNextResponseMac = true;
+
+        ReadReport report = Run(chip, Mrz).Report;
+
+        Assert.Null(Assert.Single(report.DataGroups).Present);
+        string text = Format(OutputFormat.Text);
+        Assert.Contains("DG1: read failed", text);
+        Assert.DoesNotContain("not present", text);
+        using JsonDocument json = JsonDocument.Parse(Format(OutputFormat.Json));
+        JsonElement dataGroup = Assert.Single(json.RootElement.GetProperty("dataGroups").EnumerateArray());
+        Assert.Equal(JsonValueKind.Null, dataGroup.GetProperty("present").ValueKind);
+        string xml = Format(OutputFormat.Xml);
+        Assert.Contains("<number>1</number>", xml);
+        Assert.DoesNotContain("<present>", xml);
+
+        string Format(OutputFormat format)
+        {
+            using var buffer = new MemoryStream();
+            ReportOutput.Write(report, new OutputOptions(), format, buffer);
+            return Encoding.UTF8.GetString(buffer.ToArray());
+        }
     }
 }

@@ -139,7 +139,8 @@ Terminal Authentication with an inspection system certificate. For each data gro
 whether it is present, its length and its hash check; with `--include-information` and
 `--include-raw`, also its content (see [Output](#output)). A data group is not present when the chip answers its
 SELECT or READ BINARY with an error status word (6A82, file not found); a read that fails otherwise
-(no answer, a wrong MAC, the card removed, also in the middle of the file) ends with exit code `-30`.
+(no answer, a wrong MAC, the card removed, also in the middle of the file) ends with exit code `-30`,
+and the data group is reported as `read failed`.
 
 ### 3. Passive Authentication
 
@@ -493,7 +494,7 @@ out:
 | `paceProtocolName` | Its name, for example `id-PACE-DH-GM-3DES-CBC-CBC` |
 | `paceParameterId` | The PACE domain parameter id (0 to 31: standardized), or `null` |
 | `explicitPaceParameters` | `true` when PACE used explicit domain parameters from EF.CardAccess; `null` when PACE was not used |
-| `dataGroups[].number`, `.present` | The data group, and whether the document has it |
+| `dataGroups[].number`, `.present` | The data group, and whether the document has it; `null` (left out of the XML) if reading it failed (exit code `-30`) |
 | `dataGroups[].length` | Its length in bytes (present data groups) |
 | `dataGroups[].hash` | `"match"`, `"mismatch"`, `"not-in-sod"`, or `null` if not checked (present data groups) |
 | `dataGroups[].information` | The parsed information (only with `--include-information`, see below) |

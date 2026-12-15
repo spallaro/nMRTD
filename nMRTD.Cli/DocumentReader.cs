@@ -383,14 +383,15 @@ public sealed class DocumentReader
             catch (CardServiceException e) when (IsErrorStatusWord(e))
             {
                 // The chip answered with an error status word (6A82 file not found, typically).
+                result.Present = false;
                 _out.WriteLine($"DG{number}: not present ({e.Message}).");
                 continue;
             }
             catch (Exception e) when (e is CardServiceException or IOException)
             {
                 // No answer, a wrong MAC, the card removed, also in the middle of the file: the data group is not
-                // known to be absent, so reading stops (it used to be reported as not present, and the document as
-                // valid).
+                // known to be absent (result.Present stays null), so reading stops (it used to be reported as not
+                // present, and the document as valid).
                 throw new ReadFailure(ExitCodes.CommunicationError, $"DG{number} could not be read: {Describe(e)}", e);
             }
 
