@@ -92,6 +92,11 @@ public static class ExitCodes
     /// <summary>The trusted CSCA is not of the state that issued the document according to DG1 (with
     /// <c>--csca</c>).</summary>
     public const int IssuingStateMismatch = -47;
+
+    /// <summary>Passive Authentication could not be completed: a hash or the signature of EF.SOD cannot be checked
+    /// (unknown or unsupported algorithm), or, with <c>--csca</c>, the Document Signer certificate cannot be checked
+    /// against the trusted CSCAs.</summary>
+    public const int PassiveAuthenticationNotVerifiable = -48;
 }
 
 /// <summary>A problem that stops reading, with its exit code.</summary>

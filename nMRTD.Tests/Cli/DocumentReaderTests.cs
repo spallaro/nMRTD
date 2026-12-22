@@ -1,5 +1,10 @@
 using System.Text;
 using System.Text.Json;
+using Org.BouncyCastle.Asn1;
+using Org.BouncyCastle.Asn1.Cms;
+using Org.BouncyCastle.Asn1.Icao;
+using Org.BouncyCastle.Asn1.Nist;
+using Org.BouncyCastle.Asn1.X509;
 using nMRTD.SmartCards;
 using nMRTD.Cli;
 using nMRTD.Lds;
@@ -377,5 +382,128 @@ public sealed class DocumentReaderTests
             ReportOutput.Write(report, new OutputOptions(), format, buffer);
             return Encoding.UTF8.GetString(buffer.ToArray());
         }
+    }
+
+    /// <summary>An EF.SOD with a digest algorithm that is not known: the hashes cannot be checked, which is not a
+    /// pass. Signed correctly, so that only the digest algorithm is in question.</summary>
+    [Fact]
+    public void UnknownDigestAlgorithmIsNotAPass()
+    {
+        SimulatedChip chip = new SimulatedDocument().Build();
+        chip.ApplicationFiles[PassportService.EF_SOD] = SignedSod(chip, "1.2.3.4.5");
+
+        (ReadReport report, StringWriter log) = Run(chip, Mrz);
+
+        Assert.Null(report.PassiveAuthentication.DigestAlgorithm);
+        Assert.All(report.DataGroups.Where(d => d.Present == true), d => Assert.Equal("not-verifiable", d.Hash));
+        Assert.Equal("valid", report.PassiveAuthentication.Signature);
+        Assert.Equal("DG3", report.PassiveAuthentication.SignedNotRead);
+        Assert.Contains("DG1: the hash in EF.SOD CANNOT BE CHECKED (digest algorithm unknown).", log.ToString());
+        Assert.Equal([ExitCodes.PassiveAuthenticationNotVerifiable], report.FailedChecks().Select(c => c.Code));
+        Assert.Equal(ExitCodes.PassiveAuthenticationNotVerifiable, report.ExitCode());
+        Assert.Null(report.FailureExitCode);
+
+        foreach (OutputFormat format in new[] { OutputFormat.Text, OutputFormat.Json, OutputFormat.Xml })
+        {
+            var buffer = new MemoryStream();
+            ReportOutput.Write(report, new OutputOptions(), format, buffer);
+            Assert.Contains("not-verifiable", Encoding.UTF8.GetString(buffer.ToArray()));
+        }
+    }
+
+    /// <summary>A wrong signature still comes first, before the hashes that cannot be checked.</summary>
+    [Fact]
+    public void UnknownDigestAlgorithmWithAWrongSignatureFailsTheSignature()
+    {
+        SimulatedChip chip = new SimulatedDocument().Build();
+        chip.ApplicationFiles[PassportService.EF_SOD] = SignedSod(chip, "1.2.3.4.5", corruptSignature: true);
+
+        ReadReport report = Run(chip, Mrz).Report;
+
+        Assert.Equal("invalid", report.PassiveAuthentication.Signature);
+        Assert.Equal([ExitCodes.SodSignatureInvalid, ExitCodes.PassiveAuthenticationNotVerifiable], report.FailedChecks().Select(c => c.Code));
+        Assert.Equal(ExitCodes.SodSignatureInvalid, report.ExitCode());
+    }
+
+    /// <summary>A signature algorithm that is not known: the signature cannot be checked, which is not a pass.</summary>
+    [Fact]
+    public void UnknownSignatureAlgorithmIsNotAPass()
+    {
+        SimulatedChip chip = new SimulatedDocument().Build();
+        chip.ApplicationFiles[PassportService.EF_SOD] = SignedSod(chip, NistObjectIdentifiers.IdSha256.Id, signatureOid: "1.2.3.4.6");
+
+        ReadReport report = Run(chip, Mrz).Report;
+
+        Assert.All(report.DataGroups.Where(d => d.Present == true), d => Assert.Equal("match", d.Hash));
+        Assert.Equal("error", report.PassiveAuthentication.Signature);
+        Assert.Equal(ExitCodes.PassiveAuthenticationNotVerifiable, report.ExitCode());
+    }
+
+    /// <summary>Chip Authentication with a key that EF.SOD does not cover keeps its own code.</summary>
+    [Fact]
+    public void UnknownDigestAlgorithmLeavesTheChipAuthenticationKeyNotAuthenticated()
+    {
+        var document = new SimulatedDocument();
+        document.ChipAuthenticationKeys.Add(new SimulatedChip.CaKey(SecurityInfo.ID_CA_ECDH_AES_CBC_CMAC_128, SimulatedDocument.GenerateEc(13), 1));
+        SimulatedChip chip = document.Build();
+        chip.ApplicationFiles[PassportService.EF_SOD] = SignedSod(chip, "1.2.3.4.5");
+
+        ReadReport report = Run(chip, Mrz).Report;
+
+        Assert.Equal("succeeded", report.ChipAuthentication.Status);
+        Assert.False(report.ChipAuthentication.KeyAuthenticated);
+        Assert.Equal([ExitCodes.KeyNotAuthenticated, ExitCodes.PassiveAuthenticationNotVerifiable], report.FailedChecks().Select(c => c.Code));
+        Assert.Equal(ExitCodes.KeyNotAuthenticated, report.ExitCode());
+    }
+
+    [Theory]
+    [InlineData("signature")]
+    [InlineData("csca")]
+    public void PassiveAuthenticationThatCannotBeCompletedIsNotAPass(string step)
+    {
+        var report = new ReadReport();
+        if (step == "signature")
+        {
+            report.PassiveAuthentication.Signature = "error";
+        }
+        else
+        {
+            report.PassiveAuthentication.Signature = "valid";
+            report.PassiveAuthentication.Csca = "error";
+        }
+
+        Assert.Equal(ExitCodes.PassiveAuthenticationNotVerifiable, report.ExitCode());
+    }
+
+    /// <summary>An EF.SOD over the chip's data groups, with the digest algorithm given by its OID (unknown ones
+    /// included, which <see cref="SODFile"/> cannot write) and SHA-256 hashes, signed with the test Document
+    /// Signer; optionally with a wrong signature, or with another signature algorithm OID in the signer info.</summary>
+    private static byte[] SignedSod(SimulatedChip chip, string digestOid, bool corruptSignature = false, string? signatureOid = null)
+    {
+        const string ldsSecurityObjectOid = "2.23.136.1.1.1";
+        DataGroupHash[] hashes = Enumerable.Range(1, 16)
+            .Where(number => chip.ApplicationFiles.ContainsKey((short)(0x0100 + number)))
+            .Select(number => new DataGroupHash(number, new DerOctetString(
+                Org.BouncyCastle.Security.DigestUtilities.CalculateDigest("SHA-256", chip.ApplicationFiles[(short)(0x0100 + number)]))))
+            .ToArray();
+        var securityObject = new LdsSecurityObject(new AlgorithmIdentifier(new DerObjectIdentifier(digestOid)), hashes);
+        var content = new ContentInfo(new DerObjectIdentifier(ldsSecurityObjectOid), new DerOctetString(securityObject.GetEncoded(Asn1Encodable.Der)));
+
+        byte[] signature = SignedDataUtil.SignData("SHA-256", "SHA256withRSA", ldsSecurityObjectOid, content, SigningFixtures.KeyPair.Private)!;
+        if (corruptSignature)
+        {
+            signature[^1] ^= 0x01;
+        }
+        SignedData signedData = SignedDataUtil.CreateSignedData("SHA-256", "SHA256withRSA", ldsSecurityObjectOid, content, signature, SigningFixtures.Certificate);
+        if (signatureOid != null)
+        {
+            SignerInfo signer = SignerInfo.GetInstance(signedData.SignerInfos[0]);
+            signer = new SignerInfo(signer.SignerID, signer.DigestAlgorithm, signer.AuthenticatedAttributes,
+                new AlgorithmIdentifier(new DerObjectIdentifier(signatureOid)), signer.EncryptedDigest, signer.UnauthenticatedAttributes);
+            signedData = new SignedData(signedData.DigestAlgorithms, signedData.EncapContentInfo, signedData.Certificates, signedData.CRLs, new DerSet(signer));
+        }
+        var buffer = new MemoryStream();
+        SignedDataUtil.WriteData(signedData, buffer);
+        return Tlv.Encode(0x77, buffer.ToArray());
     }
 }

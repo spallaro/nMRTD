@@ -148,11 +148,16 @@ The tool reads EF.SOD and checks:
 
 1. **Data group hashes:** the hash of every data group read is compared with the hash signed in
    EF.SOD (`match` or `mismatch`). A data group without a hash in EF.SOD (`not-in-sod`) is not a
-   failure: some documents have data groups that EF.SOD does not cover.
+   failure: some documents have data groups that EF.SOD does not cover. If the digest algorithm of
+   EF.SOD is unknown or not supported, the hashes are `not-verifiable` (exit code `-48`).
 2. **Signed content:** the content of EF.SOD must match the message digest in its signed attributes.
 3. **Signature:** the EF.SOD signature is verified with the Document Signer certificate stored in
    EF.SOD. RSA (PKCS #1 v1.5), RSASSA-PSS (hash, mask generation hash and salt length taken from the
    signature parameters) and ECDSA are supported.
+
+A signature that cannot be verified (an unknown or unsupported algorithm, or no Document Signer
+certificate) is `error`, with the reason in `error`, and gives exit code `-48`: the document is then
+not verified, and reading goes on.
 
 A malformed EF.SOD (one that cannot be parsed) fails Passive Authentication: the signature is
 `invalid` (exit code `-41`) with the reason in `error`, and the data group hashes are not checked.
@@ -243,6 +248,7 @@ The result lists every failed security check with its code (`failedChecks`):
 | `-43` | A failed Chip Authentication. |
 | `-44` | An Active Authentication signature that does not verify. |
 | `-45` | A Chip or Active Authentication that succeeded with a key not covered by a valid EF.SOD signature. |
+| `-48` | A Passive Authentication that could not be completed: a hash or the EF.SOD signature that cannot be checked (unknown or unsupported algorithm), or, with `--csca`, a Document Signer certificate that cannot be checked against the trusted CSCAs (`csca` is `error`). |
 
 **Not failures**, because they say nothing against the document:
 
@@ -279,8 +285,9 @@ The result lists every failed security check with its code (`failedChecks`):
 | `-43` | Chip Authentication failed. |
 | `-44` | Active Authentication failed. |
 | `-45` | Chip or Active Authentication used a key not covered by a valid EF.SOD signature. |
+| `-48` | Passive Authentication could not be completed: a hash, the EF.SOD signature or the Document Signer certificate cannot be checked. |
 
-From `-1` to `-31` the reading stopped: the result has an `error` with the reason. From `-40` to `-47`
+From `-1` to `-31` the reading stopped: the result has an `error` with the reason. From `-40` to `-48`
 the document was read and a check failed; when several checks fail, the exit code is the first of
 `failedChecks`, in the order of this table, and the result lists all of them.
 
@@ -506,7 +513,7 @@ out:
 | `explicitPaceParameters` | `true` when PACE used explicit domain parameters from EF.CardAccess; `null` when PACE was not used |
 | `dataGroups[].number`, `.present` | The data group, and whether the document has it; `null` (left out of the XML) if reading it failed (exit code `-30`) |
 | `dataGroups[].length` | Its length in bytes (present data groups) |
-| `dataGroups[].hash` | `"match"`, `"mismatch"`, `"not-in-sod"`, or `null` if not checked (present data groups) |
+| `dataGroups[].hash` | `"match"`, `"mismatch"`, `"not-in-sod"`, `"not-verifiable"` (digest algorithm unknown or not supported), or `null` if not checked (present data groups) |
 | `dataGroups[].information` | The parsed information (only with `--include-information`, see below) |
 | `dataGroups[].informationError` | Why the data group could not be parsed (only with `--include-information`) |
 | `dataGroups[].raw` | The data group's bytes in Base64 (only with `--include-raw`) |
@@ -675,6 +682,7 @@ without reflection).
 | Exit code `-21`, "the document refused MSE:Set AT" | The document does not take this kind of access key for PACE: some passports take only the MRZ, not a CAN. |
 | Exit code `-30` | The card lost the field or the session: remove the card, put it back, and run again. |
 | Exit code `-40` to `-45` | A security check failed: see `failedChecks`. |
+| Exit code `-48` | nMRTD cannot check an algorithm or a certificate of the document: see `digestAlgorithm` (`null` if unknown), `signatureAlgorithm`, `error` and `cscaDetail`. The document is not verified. |
 | Exit code `-3` | The `--csca` files could not be read: run with `--verbose` to see which. |
 | Exit code `-47` | A trusted CSCA signed a document that says to be of another country: see `issuingState` and `cscaSubject`. |
 | Exit code `-46` | The Document Signer certificate is in the CSCA's CRL: see `revocationDetail`. |

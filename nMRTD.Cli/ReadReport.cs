@@ -63,8 +63,10 @@ public sealed class ReadReport
     /// <see cref="ExitCodes"/>; empty when none failed. Counted: a data group whose hash differs from EF.SOD, an
     /// invalid EF.SOD signature, a Document Signer certificate not issued by a trusted CSCA (only when trusted
     /// CSCAs were given), a trusted CSCA of another country than the issuing state, a failed Chip Authentication, an Active Authentication signature that does not verify,
-    /// and a Chip or Active Authentication that succeeded with a key not covered by a valid EF.SOD signature
-    /// (unless Passive Authentication was skipped). Not counted, because they say nothing against the document:
+    /// a Chip or Active Authentication that succeeded with a key not covered by a valid EF.SOD signature
+    /// (unless Passive Authentication was skipped), and a Passive Authentication that could not be completed (a hash
+    /// or the signature that cannot be checked, or a Document Signer certificate that cannot be checked against the
+    /// trusted CSCAs). Not counted, because they say nothing against the document:
     /// a protocol the document does not offer, an unverifiable Active Authentication, an Active Authentication
     /// that could not be completed, and a data group that EF.SOD has no hash for.
     /// </summary>
@@ -109,6 +111,11 @@ public sealed class ReadReport
                 }
             }
         }
+        if (DataGroups.Any(d => d.Hash == "not-verifiable") || PassiveAuthentication.Signature == "error"
+            || PassiveAuthentication.Csca == "error")
+        {
+            failed.Add(new(ExitCodes.PassiveAuthenticationNotVerifiable, "Passive Authentication could not be completed"));
+        }
         return failed;
     }
 
@@ -130,7 +137,8 @@ public sealed class DataGroupResult(int number)
 
     public int Length { get; set; }
 
-    /// <summary>"match", "mismatch", "not-in-sod", or <c>null</c> if not checked.</summary>
+    /// <summary>"match", "mismatch", "not-in-sod", "not-verifiable" (digest algorithm unknown or not supported), or
+    /// <c>null</c> if not checked.</summary>
     public string? Hash { get; set; }
 
     /// <summary>The data group's bytes as read, or <c>null</c> if not present or not read.</summary>

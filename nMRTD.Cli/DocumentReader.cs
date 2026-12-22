@@ -419,19 +419,10 @@ public sealed class DocumentReader
         _out.WriteLine();
         _out.WriteLine("=== Passive Authentication ===");
 
-        string? digestAlgorithm = sodFile.GetDigestAlgorithm();
-        report.PassiveAuthentication.DigestAlgorithm = digestAlgorithm;
-        if (digestAlgorithm == null)
-        {
-            _out.WriteLine("Could not determine the digest algorithm used in EF.SOD; skipping.");
-            return;
-        }
-
         PassiveAuthenticationResult result = Verification.PassiveAuthentication.Verify(sodFile, dataGroupBytes, TrustStore);
-        if (result.DataGroups.Values.Contains(DataGroupHashStatus.NotVerifiable))
-        {
-            throw new ReadFailure(ExitCodes.UnexpectedError, $"The hashes in EF.SOD cannot be checked (digest algorithm {digestAlgorithm}).", null);
-        }
+        report.PassiveAuthentication.DigestAlgorithm = result.DigestAlgorithm;
+        string digest = result.DigestAlgorithm ?? "unknown";
+        string notVerifiable = result.DigestAlgorithm == null ? "digest algorithm unknown" : $"digest algorithm {digest} not supported";
 
         foreach ((int number, DataGroupHashStatus status) in result.DataGroups)
         {
@@ -439,17 +430,23 @@ public sealed class DocumentReader
             {
                 DataGroupHashStatus.Match => "match",
                 DataGroupHashStatus.Mismatch => "mismatch",
+                DataGroupHashStatus.NotVerifiable => "not-verifiable",
                 _ => "not-in-sod",
             };
             _out.WriteLine(status switch
             {
-                DataGroupHashStatus.Match => $"DG{number}: hash matches EF.SOD ({result.DigestAlgorithm}).",
+                DataGroupHashStatus.Match => $"DG{number}: hash matches EF.SOD ({digest}).",
                 DataGroupHashStatus.Mismatch => $"DG{number}: HASH MISMATCH -- this data group does not match what is certified in EF.SOD!",
+                DataGroupHashStatus.NotVerifiable => $"DG{number}: the hash in EF.SOD CANNOT BE CHECKED ({notVerifiable}).",
                 _ => $"DG{number}: no hash present in EF.SOD -- cannot verify.",
             });
         }
 
-        DescribeDataGroupsNotRead(result.DataGroupsNotGiven);
+        // Without a readable list of hashes nothing is known about the data groups that were not read.
+        if (HasReadableHashes(sodFile))
+        {
+            DescribeDataGroupsNotRead(result.DataGroupsNotGiven);
+        }
 
         report.PassiveAuthentication.Signature = result.Signature switch
         {
@@ -472,6 +469,19 @@ public sealed class DocumentReader
         });
 
         DescribeDocumentSigner(result);
+    }
+
+    private static bool HasReadableHashes(SODFile sodFile)
+    {
+        try
+        {
+            sodFile.GetDataGroupHashes();
+            return true;
+        }
+        catch (Exception)
+        {
+            return false; // Bouncy Castle and the parser report that in several ways, as in PassiveAuthentication.
+        }
     }
 
     /// <summary>Whether the trusted CSCA is of the state that issued the document according to DG1.</summary>
