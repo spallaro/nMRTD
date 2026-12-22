@@ -5,6 +5,15 @@ code it is based on.
 
 ## Unreleased
 
+### Changed
+
+- **After a CSCA name change, the CRL of the new name is also used for the certificates issued under the old
+  one**, as ICAO Doc 9303-12 says (RFC 5280, followed until now, doesn't allow it). `CscaTrustStore` wants proof
+  that it is the same CSCA: trusted link certificates from the old name to the new one, or the old name in the
+  CRL's issuer alternative name. The same country is not enough, as China, Hong Kong and Macao share theirs.
+  Older Italian documents, for example, are now `NotRevoked` or `Revoked` and no longer `NoCrl`, and with
+  `Revoked` `IsAuthentic` is `false` (exit code `-46` in the command-line tool).
+
 ### Fixed
 
 - **The command-line tool no longer exits with 0 when EF.SOD cannot be verified.** With a digest algorithm

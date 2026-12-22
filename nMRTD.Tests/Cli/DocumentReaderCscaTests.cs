@@ -48,22 +48,26 @@ public sealed class DocumentReaderCscaTests
     [InlineData("revoked", ExitCodes.DocumentSignerRevoked)]
     [InlineData("not-revoked", ExitCodes.Success)]
     [InlineData("not-checked", ExitCodes.Success)]
-    public void DocumentReaderChecksTheRevocation(string revocation, int exitCode)
+    [InlineData("revoked", ExitCodes.DocumentSignerRevoked, true)]
+    [InlineData("not-revoked", ExitCodes.Success, true)]
+    public void DocumentReaderChecksTheRevocation(string revocation, int exitCode, bool cscaRenamed = false)
     {
         Issuer csca = Csca(Utopia, Rsa());
         AsymmetricCipherKeyPair signerKey = Rsa();
         X509Certificate signer = DocumentSigner(csca, signerKey.Public);
         var document = new SimulatedDocument { DocumentSignerKey = signerKey.Private, DocumentSignerCertificate = signer };
+        Issuer crlIssuer = cscaRenamed ? Csca(Utopia + " 2", Rsa()) : csca;
+        X509Certificate[] trusted = cscaRenamed ? [csca.Certificate, crlIssuer.Certificate, Link(csca, crlIssuer)] : [csca.Certificate];
         X509Crl[] crls = revocation switch
         {
-            "revoked" => [Crl(csca, revoked: signer)],
-            "not-revoked" => [Crl(csca)],
+            "revoked" => [Crl(crlIssuer, revoked: signer)],
+            "not-revoked" => [Crl(crlIssuer)],
             _ => [],
         };
 
         (ReadReport report, StringWriter log) = DocumentReaderTests.Run(document.Build(), new AccessCredentials(AccessKeyMode.Mrz,
             new BacKey(SimulatedDocument.DocumentNumber, SimulatedDocument.DateOfBirth, SimulatedDocument.DateOfExpiry), null),
-            trustStore: new CscaTrustStore([csca.Certificate], crls));
+            trustStore: new CscaTrustStore(trusted, crls));
 
         Assert.Equal("trusted", report.PassiveAuthentication.Csca);
         Assert.Equal(revocation, report.PassiveAuthentication.Revocation);

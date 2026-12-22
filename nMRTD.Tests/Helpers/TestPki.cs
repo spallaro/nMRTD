@@ -105,6 +105,33 @@ internal static class TestPki
         return generator.Generate(new Asn1SignatureFactory(signatureAlgorithm, csca.KeyPair.Private));
     }
 
+    /// <summary>A link certificate: from the name and key of <paramref name="from"/> to those of <paramref name="to"/>
+    /// (signed with <paramref name="signedWith"/> instead, if given).</summary>
+    public static X509Certificate Link(Issuer from, Issuer to, Issuer? signedWith = null)
+    {
+        var generator = new X509V3CertificateGenerator();
+        generator.SetSerialNumber(BigInteger.ValueOf(Interlocked.Increment(ref serial)));
+        generator.SetIssuerDN(from.Certificate.SubjectDN);
+        generator.SetSubjectDN(to.Certificate.SubjectDN);
+        generator.SetNotBefore(Now.AddYears(-1));
+        generator.SetNotAfter(Now.AddYears(5));
+        generator.SetPublicKey(to.KeyPair.Public);
+        generator.AddExtension(X509Extensions.BasicConstraints, true, new BasicConstraints(0));
+        return generator.Generate(new Asn1SignatureFactory("SHA256WITHRSA", (signedWith ?? from).KeyPair.Private));
+    }
+
+    /// <summary>A CRL without entries whose issuer alternative name has <paramref name="previousName"/>.</summary>
+    public static X509Crl CrlWithPreviousName(Issuer csca, X509Name previousName)
+    {
+        var generator = new X509V2CrlGenerator();
+        generator.SetIssuerDN(csca.Certificate.SubjectDN);
+        generator.SetThisUpdate(Now.AddDays(-1));
+        generator.SetNextUpdate(Now.AddMonths(3));
+        generator.AddExtension(X509Extensions.IssuerAlternativeName, false,
+            new GeneralNames([new GeneralName(GeneralName.Rfc822Name, "csca@example.org"), new GeneralName(previousName)]));
+        return generator.Generate(new Asn1SignatureFactory("SHA256WITHRSA", csca.KeyPair.Private));
+    }
+
     /// <summary>A certificate revocation list issued and signed by <paramref name="csca"/>, revoking
     /// <paramref name="revoked"/> (each with the key compromise reason, revoked a week ago).</summary>
     public static X509Crl Crl(Issuer csca, DateTime? thisUpdate = null, DateTime? nextUpdate = null, params X509Certificate[] revoked)

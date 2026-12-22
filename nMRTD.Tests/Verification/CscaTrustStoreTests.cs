@@ -231,17 +231,105 @@ public sealed class CscaTrustStoreTests : IDisposable
         Assert.Contains("1 CRL(s) of another name given", check.Detail);
     }
 
-    /// <summary>After a CSCA name change (as the Italian CSCA in 2020, OU "State Police" to "Italian National
-    /// Police"), the CRL of the new name does not cover certificates issued under the old one.</summary>
-    [Fact]
-    public void CrlOfTheRenamedCscaDoesNotCoverTheOldName()
-    {
-        Issuer oldName = Csca("C=UT, O=Utopia, OU=State Police, CN=CSCA Utopia", Rsa());
-        Issuer newName = Csca("C=UT, O=Utopia, OU=National Police, CN=CSCA Utopia", Rsa());
-        X509Certificate signer = DocumentSigner(oldName, Rsa().Public);
-        var store = new CscaTrustStore([oldName.Certificate, newName.Certificate], [Crl(newName, revoked: signer)]);
+    private static readonly Issuer OldName = Csca("C=UT, O=Utopia, OU=State Police, CN=CSCA Utopia", Rsa());
+    private static readonly Issuer NewName = Csca("C=UT, O=Utopia, OU=National Police, CN=CSCA Utopia", Rsa());
 
-        Assert.Equal(RevocationStatus.NoCrl, store.CheckRevocation(signer, oldName.Certificate).Status);
+    /// <summary>After a CSCA name change (as the Italian CSCA in 2020, OU "State Police" to "Italian National
+    /// Police"), the CRL of the new name covers the certificates issued under the old one (Doc 9303-12, D.1.2.3), if
+    /// a link certificate shows that it is the same CSCA.</summary>
+    [Theory]
+    [InlineData(true, RevocationStatus.Revoked)]
+    [InlineData(false, RevocationStatus.NotRevoked)]
+    public void CrlOfTheRenamedCscaCoversTheOldNameWithALinkCertificate(bool revoked, RevocationStatus expected)
+    {
+        X509Certificate signer = DocumentSigner(OldName, Rsa().Public);
+        X509Crl crl = revoked ? Crl(NewName, revoked: signer) : Crl(NewName);
+        var store = new CscaTrustStore([OldName.Certificate, NewName.Certificate, Link(OldName, NewName)], [crl]);
+
+        CscaTrustStore.RevocationCheck check = store.CheckRevocation(signer, OldName.Certificate);
+
+        Assert.Equal(expected, check.Status);
+        Assert.Contains("issued by the CSCA under its new name", check.Detail);
+    }
+
+    /// <summary>Name changes and key rollovers in between: old name, new name, its next key, a third name.</summary>
+    [Fact]
+    public void LinkCertificatesAreFollowedThroughSeveralNames()
+    {
+        Issuer newNameNextKey = Csca("C=UT, O=Utopia, OU=National Police, CN=CSCA Utopia", Rsa());
+        Issuer third = Csca("C=UT, O=Utopia, OU=Border Police, CN=CSCA Utopia", Rsa());
+        X509Certificate signer = DocumentSigner(OldName, Rsa().Public);
+        var store = new CscaTrustStore([Link(newNameNextKey, third), third.Certificate, newNameNextKey.Certificate,
+            Link(NewName, newNameNextKey), Link(OldName, NewName), NewName.Certificate, OldName.Certificate], [Crl(third, revoked: signer)]);
+
+        Assert.Equal(RevocationStatus.Revoked, store.CheckRevocation(signer, OldName.Certificate).Status);
+    }
+
+    /// <summary>The same country is not enough: China, Hong Kong and Macao all have C=CN. Nor is a link certificate
+    /// signed by someone else, or to a name without a trusted CSCA certificate for that key.</summary>
+    [Theory]
+    [InlineData("no link")]
+    [InlineData("forged link")]
+    [InlineData("no CSCA of the new name")]
+    [InlineData("CSCA of the new name with another key")]
+    public void CrlOfAnotherNameWithoutProofIsNotUsed(string proof)
+    {
+        X509Certificate signer = DocumentSigner(OldName, Rsa().Public);
+        X509Certificate[] certificates = proof switch
+        {
+            "no link" => [NewName.Certificate],
+            "forged link" => [NewName.Certificate, Link(OldName, NewName, signedWith: NewName)],
+            "no CSCA of the new name" => [Link(OldName, NewName)],
+            _ => [Link(OldName, NewName), Csca("C=UT, O=Utopia, OU=National Police, CN=CSCA Utopia", Rsa()).Certificate],
+        };
+        var store = new CscaTrustStore([OldName.Certificate, .. certificates], [Crl(NewName)]);
+
+        CscaTrustStore.RevocationCheck check = store.CheckRevocation(signer, OldName.Certificate);
+
+        Assert.Equal(RevocationStatus.NoCrl, check.Status);
+        Assert.Contains("no proof that it is the same CSCA", check.Detail);
+    }
+
+    [Fact]
+    public void LinkCertificateToAnotherCountryIsNotFollowed()
+    {
+        Issuer elsewhere = Csca("C=XX, O=Elsewhere, CN=CSCA Elsewhere", Rsa());
+        var store = new CscaTrustStore([OldName.Certificate, elsewhere.Certificate, Link(OldName, elsewhere)], [Crl(elsewhere)]);
+
+        Assert.Equal(RevocationStatus.NoCrl, store.CheckRevocation(DocumentSigner(OldName, Rsa().Public), OldName.Certificate).Status);
+    }
+
+    /// <summary>A CRL of the old name says nothing about the certificates issued under the new one.</summary>
+    [Fact]
+    public void CrlOfTheOldNameDoesNotCoverTheNewOne()
+    {
+        var store = new CscaTrustStore([OldName.Certificate, NewName.Certificate, Link(OldName, NewName)], [Crl(OldName)]);
+
+        Assert.Equal(RevocationStatus.NoCrl, store.CheckRevocation(DocumentSigner(NewName, Rsa().Public), NewName.Certificate).Status);
+    }
+
+    /// <summary>The previous name in the issuer alternative name of the CRL (Doc 9303-12, 7.1.4) is enough without a
+    /// link certificate.</summary>
+    [Theory]
+    [InlineData("C=UT, O=Utopia, OU=State Police, CN=CSCA Utopia", RevocationStatus.NotRevoked)]
+    [InlineData("C=UT, O=Utopia, OU=Someone Else, CN=CSCA Utopia", RevocationStatus.NoCrl)]
+    public void CrlWithThePreviousNameOfTheCscaCoversIt(string previousName, RevocationStatus expected)
+    {
+        var store = new CscaTrustStore([OldName.Certificate, NewName.Certificate],
+            [CrlWithPreviousName(NewName, new Org.BouncyCastle.Asn1.X509.X509Name(previousName))]);
+
+        Assert.Equal(expected, store.CheckRevocation(DocumentSigner(OldName, Rsa().Public), OldName.Certificate).Status);
+    }
+
+    /// <summary>The CRL of the new name must be signed with a trusted key of that name.</summary>
+    [Fact]
+    public void ForgedCrlOfTheNewNameIsInvalid()
+    {
+        Issuer impostor = Csca("C=UT, O=Utopia, OU=National Police, CN=CSCA Utopia", Rsa());
+        var store = new CscaTrustStore([OldName.Certificate, NewName.Certificate, Link(OldName, NewName)],
+            [Crl(impostor), CrlWithPreviousName(impostor, OldName.Certificate.SubjectDN)]);
+
+        Assert.Equal(RevocationStatus.CrlInvalid, store.CheckRevocation(DocumentSigner(OldName, Rsa().Public), OldName.Certificate).Status);
     }
 
     /// <summary>A CRL with the CSCA's name but signed with another key counts for nothing, even if it lists the

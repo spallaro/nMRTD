@@ -197,10 +197,12 @@ With `--csca`, the tool checks that the Document Signer certificate was issued b
   the current CRL is signed with the new key and also covers the certificates issued with the old one),
   takes the most recent one and looks up the certificate's serial number: `revoked` (exit code `-46`,
   with the revocation date and reason), `not-revoked`, `no-crl` (no CRL of that CSCA was given) or
-  `crl-invalid` (the CRLs of that CSCA do not verify). A CRL covers only the certificates issued
-  under its issuer's name (RFC 5280): after a CSCA name change, as the Italian CSCA's in 2020, the CRL
-  of the new name gives `no-crl` for a Document Signer issued under the old one. A CRL past its next update is still used, and
-  that is reported. Without any `.crl` file, revocation is `not-checked`. CRLs are not downloaded.
+  `crl-invalid` (the CRLs of that CSCA do not verify). After a CSCA name change, as the
+  Italian CSCA's in 2020, the CRL of the new name also covers the certificates issued under the old one
+  (Doc 9303-12, which departs from RFC 5280 here). The tool wants proof that it is the same CSCA, as China,
+  Hong Kong and Macao have different ones with the same country: trusted link certificates from the old name to
+  the new one, together with the CSCA certificate of the new name, or the old name in the CRL's issuer
+  alternative name. Otherwise it is `no-crl`. A CRL past its next update is still used, and that is reported. Without any `.crl` file, revocation is `not-checked`. CRLs are not downloaded.
 - **Not checked:** the signature of a master list (loading one means trusting where it came from).
 
 Get the CSCA certificates and their CRL from the issuing country (its CSCA publication page, such as
@@ -686,7 +688,7 @@ without reflection).
 | Exit code `-3` | The `--csca` files could not be read: run with `--verbose` to see which. |
 | Exit code `-47` | A trusted CSCA signed a document that says to be of another country: see `issuingState` and `cscaSubject`. |
 | Exit code `-46` | The Document Signer certificate is in the CSCA's CRL: see `revocationDetail`. |
-| Revocation `no-crl` or `crl-invalid` | The `--csca` path has no CRL of the document's CSCA, or one signed with a key that is not among the trusted CSCA certificates: add the CRL and all the CSCA certificates (also the older ones) from the same publication. |
+| Revocation `no-crl` or `crl-invalid` | The `--csca` path has no CRL of the document's CSCA, or one signed with a key that is not among the trusted CSCA certificates: add the CRL, all the CSCA certificates (also the older ones) and the link certificates from the same publication. |
 | Exit code `216`, `214`... on Linux/macOS | The negative code seen by the shell (`256 + code`): see [Exit codes](#exit-codes). |
 
 ## Code layout

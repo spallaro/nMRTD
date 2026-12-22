@@ -218,24 +218,28 @@ public sealed class CscaTrustStore
     /// issued with the old one). The most recent such CRL is used. A CRL past its next update is still used, and
     /// that is reported.
     /// </summary>
+    /// <remarks>
+    /// After a CSCA name change the CRL of the new name also covers the certificates issued under the old one (ICAO
+    /// Doc 9303-12, D.1.2.3 and D.3, which departs from RFC 5280 here). Doc 9303 is content with the same country in
+    /// both names, but China, Hong Kong and Macao have CSCAs of their own that all have the country CN: a CRL of
+    /// another name is used only if trusted link certificates lead from the old name to the new one, or if the CRL
+    /// has the old name in its issuer alternative name.
+    /// </remarks>
     /// <param name="documentSigner">the Document Signer certificate, from EF.SOD</param>
     /// <param name="csca">the CSCA certificate that issued it, from <see cref="CheckDocumentSigner"/></param>
     public RevocationCheck CheckRevocation(X509Certificate documentSigner, X509Certificate csca)
     {
-        X509Name issuer = csca.SubjectDN;
-        List<X509Crl> ofIssuer = crls.Where(crl => crl.IssuerDN.Equivalent(issuer)).ToList();
+        List<X509Name> names = NamesSince(csca.SubjectDN);
+        List<X509Crl> ofIssuer = crls.Where(crl => Covers(crl, names)).ToList();
         if (ofIssuer.Count == 0)
         {
-            // A CRL covers only the certificates issued under its issuer's name (RFC 5280): after a CSCA name change
-            // the CRL of the new name says nothing about certificates issued under the old one.
             return new RevocationCheck(RevocationStatus.NoCrl, crls.Count == 0
                 ? "no CRL of the CSCA was given"
-                : $"no CRL issued under the name of the CSCA that issued the Document Signer certificate ({crls.Count} CRL(s) of another name given)");
+                : $"no CRL of the CSCA that issued the Document Signer certificate ({crls.Count} CRL(s) of another name given, with no proof that it is the same CSCA)");
         }
 
-        List<X509Certificate> keys = certificates.Where(c => c.SubjectDN.Equivalent(issuer)).ToList();
         X509Crl? crl = ofIssuer
-            .Where(candidate => keys.Any(key => Verifies(candidate, key)))
+            .Where(candidate => certificates.Any(key => key.SubjectDN.Equivalent(candidate.IssuerDN) && Verifies(candidate, key)))
             .OrderByDescending(candidate => candidate.ThisUpdate)
             .FirstOrDefault();
         if (crl == null)
@@ -247,6 +251,10 @@ public sealed class CscaTrustStore
         string dates = crl.NextUpdate is DateTime next
             ? $"CRL of {crl.ThisUpdate:yyyy-MM-dd}, next update {next:yyyy-MM-dd}{(next < DateTime.UtcNow ? " (past: the CRL is out of date)" : "")}"
             : $"CRL of {crl.ThisUpdate:yyyy-MM-dd}";
+        if (!crl.IssuerDN.Equivalent(csca.SubjectDN))
+        {
+            dates += ", issued by the CSCA under its new name";
+        }
         X509CrlEntry? entry = crl.GetRevokedCertificate(documentSigner.SerialNumber);
         if (entry == null)
         {
@@ -257,6 +265,66 @@ public sealed class CscaTrustStore
             : "";
         return new RevocationCheck(RevocationStatus.Revoked, $"revoked on {entry.RevocationDate:yyyy-MM-dd}{reason}, in the {dates}");
     }
+
+    /// <summary>
+    /// The name of a CSCA and those it took later, following the trusted link certificates: issued under the old
+    /// name to the new one, of the same country, signed with a trusted key of the old name, and with the key of a
+    /// trusted CSCA certificate that the new name issued to itself. Only forwards: a CRL of an old name says nothing
+    /// about later certificates. Basic constraints are not checked, as the Italian link certificate of 2016 is not
+    /// marked as a CA; the self-issued certificate is what tells a CSCA from a Document Signer.
+    /// </summary>
+    private List<X509Name> NamesSince(X509Name name)
+    {
+        List<X509Name> names = [name];
+        for (int i = 0; i < names.Count; i++)
+        {
+            X509Name old = names[i];
+            foreach (X509Certificate link in certificates.Where(c => c.IssuerDN.Equivalent(old)))
+            {
+                if (!names.Any(known => known.Equivalent(link.SubjectDN))
+                    && SameCountry(old, link.SubjectDN)
+                    && certificates.Any(c => c.SubjectDN.Equivalent(link.SubjectDN) && c.IssuerDN.Equivalent(link.SubjectDN) && SameKey(c, link))
+                    && certificates.Any(c => c.SubjectDN.Equivalent(old) && Verifies(link, c)))
+                {
+                    names.Add(link.SubjectDN);
+                }
+            }
+        }
+        return names;
+    }
+
+    /// <summary>Whether a CRL says that it is of a CSCA with one of these names: as its issuer, or as a previous name
+    /// in its issuer alternative name (Doc 9303-12, 7.1.4). Its signature is a separate check.</summary>
+    private static bool Covers(X509Crl crl, List<X509Name> names) =>
+        names.Any(name => crl.IssuerDN.Equivalent(name)
+            || (SameCountry(crl.IssuerDN, name) && IssuerAlternativeNames(crl).Any(alternative => alternative.Equivalent(name))));
+
+    /// <summary>The distinguished names in the issuer alternative name of a CRL; none if it cannot be decoded.</summary>
+    private static List<X509Name> IssuerAlternativeNames(X509Crl crl)
+    {
+        try
+        {
+            return crl.GetExtensionValue(X509Extensions.IssuerAlternativeName) is { } value
+                ? GeneralNames.GetInstance(X509ExtensionUtilities.FromExtensionValue(value)).GetNames()
+                    .Where(name => name.TagNo == GeneralName.DirectoryName)
+                    .Select(name => X509Name.GetInstance(name.Name))
+                    .ToList()
+                : [];
+        }
+        catch (Exception e) when (e is IOException or ArgumentException or InvalidOperationException)
+        {
+            return [];
+        }
+    }
+
+    private static bool SameCountry(X509Name one, X509Name other) =>
+        one.GetValueList(X509Name.C) is [var country, ..]
+        && other.GetValueList(X509Name.C) is [var otherCountry, ..]
+        && string.Equals(country, otherCountry, StringComparison.OrdinalIgnoreCase);
+
+    private static bool SameKey(X509Certificate one, X509Certificate other) =>
+        one.CertificateStructure.SubjectPublicKeyInfo.GetDerEncoded().AsSpan()
+            .SequenceEqual(other.CertificateStructure.SubjectPublicKeyInfo.GetDerEncoded());
 
     /// <summary>The name of a CRL reason code (RFC 5280, 5.3.1).</summary>
     private static string ReasonName(int code) => code switch
@@ -274,11 +342,15 @@ public sealed class CscaTrustStore
         _ => code.ToString(System.Globalization.CultureInfo.InvariantCulture),
     };
 
-    private static bool Verifies(X509Crl crl, X509Certificate csca)
+    private static bool Verifies(X509Crl crl, X509Certificate csca) => Verifies(() => crl.Verify(csca.GetPublicKey()));
+
+    private static bool Verifies(X509Certificate certificate, X509Certificate csca) => Verifies(() => certificate.Verify(csca.GetPublicKey()));
+
+    private static bool Verifies(Action verify)
     {
         try
         {
-            crl.Verify(csca.GetPublicKey());
+            verify();
             return true;
         }
         catch (Exception)
