@@ -148,7 +148,7 @@ step. Wrong arguments, such as an incomplete certificate chain, are an `Argument
 ### The checks on the document
 
 JMRTD leaves them to the application. `nMRTD.Verification` has them: `PassiveAuthentication`,
-`CscaTrustStore`, `ChipAuthentication` and `ActiveAuthentication`. It is in the same assembly but is not
+`CscaTrustStore`, `ChipAuthentication`, `PaceChipAuthentication` and `ActiveAuthentication`. It is in the same assembly but is not
 ported code: it uses the rest of the library, and nothing in the rest of the library uses it. A test
 enforces this, so that the ported code stays comparable with JMRTD.
 
@@ -160,6 +160,11 @@ enforces this, so that the ported code stays comparable with JMRTD.
 - `ChipAuthentication.Perform` sends its own READ BINARY as the proof. `PassportService` keeps the files
   already read, so reading EF.COM again might not reach the chip, and a copy would pass. Without the check
   of the MACs (`shouldCheckMac`) the outcome is never `Succeeded`.
+- `PaceChipAuthentication.Verify` is for PACE with Chip Authentication Mapping. Read EF.CardSecurity with
+  `ReadMasterFileBytes` between `DoPace` and `SendSelectApplet`. `Succeeded` alone proves nothing, because
+  anyone can write an EF.CardSecurity: the answer is `IsChipOf`, with the result of Passive Authentication.
+  The domain parameters of PACE come from EF.CardAccess, which is not signed, and must be those of the signed
+  key, the generator included: with one of its choice a copy could satisfy the equation without the private key.
 
 ## 5. LDS files
 

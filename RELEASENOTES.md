@@ -5,8 +5,19 @@ code it is based on.
 
 ## Unreleased
 
+### Added
+
+- **The proof of PACE with Chip Authentication Mapping (PACE-CAM)**, until now decrypted but not checked.
+  `PaceChipAuthentication.Verify` checks that the chip has the private key of a public key in EF.CardSecurity,
+  the signature of that file and who signed it; `IsChipOf` says whether it is the original chip of an authentic
+  document. Tested with the worked example of ICAO Doc 9303-11 and a simulated chip, not yet with a real document.
+- The command-line tool uses it, with the new `paceChipAuthentication` in the result and the exit codes of the
+  same checks on EF.SOD and Chip Authentication. Nothing changes for documents without PACE-CAM.
+
 ### Changed
 
+- **The command-line tool chooses PACE-CAM when the document offers it**, and no longer the first protocol in
+  EF.CardAccess.
 - **After a CSCA name change, the CRL of the new name is also used for the certificates issued under the old
   one**, as ICAO Doc 9303-12 says (RFC 5280, followed until now, doesn't allow it). `CscaTrustStore` wants proof
   that it is the same CSCA: trusted link certificates from the old name to the new one, or the old name in the

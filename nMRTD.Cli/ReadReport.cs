@@ -48,6 +48,9 @@ public sealed class ReadReport
 
     public PassiveAuthenticationReport PassiveAuthentication { get; } = new();
 
+    /// <summary>The proof in PACE with Chip Authentication Mapping; "not-available" with another access protocol.</summary>
+    public PaceChipAuthenticationReport PaceChipAuthentication { get; } = new();
+
     public ProtocolResult ChipAuthentication { get; } = new();
 
     public ProtocolResult ActiveAuthentication { get; } = new();
@@ -116,7 +119,47 @@ public sealed class ReadReport
         {
             failed.Add(new(ExitCodes.PassiveAuthenticationNotVerifiable, "Passive Authentication could not be completed"));
         }
-        return failed;
+        AddPaceChipAuthentication(failed);
+        // The exit code is the one of the first: in the order of the documentation, whichever file it is about.
+        return failed.OrderBy(check => Array.IndexOf(ExitCodes.CheckOrder, check.Code)).ToList();
+    }
+
+    /// <summary>The failed checks of PACE with Chip Authentication Mapping, with the codes of the same checks on EF.SOD
+    /// and on Chip Authentication. The signer says something only if the chip has the key.</summary>
+    private void AddPaceChipAuthentication(List<FailedCheck> failed)
+    {
+        PaceChipAuthenticationReport pace = PaceChipAuthentication;
+        if (pace.Status == "failed")
+        {
+            failed.Add(new(ExitCodes.ChipAuthenticationFailed, "PACE Chip Authentication failed"));
+        }
+        if (PassiveAuthentication.Signature == "skipped")
+        {
+            return;
+        }
+        if (pace.Status == "succeeded")
+        {
+            if (pace.Csca is "untrusted" or "no-certificate")
+            {
+                failed.Add(new(ExitCodes.DocumentSignerNotTrusted, "The certificate that signed EF.CardSecurity is not issued by a trusted CSCA"));
+            }
+            if (pace.Revocation == "revoked")
+            {
+                failed.Add(new(ExitCodes.DocumentSignerRevoked, "The certificate that signed EF.CardSecurity is revoked"));
+            }
+            if (pace.CountryCheck == "mismatch")
+            {
+                failed.Add(new(ExitCodes.IssuingStateMismatch, "EF.CardSecurity and EF.SOD are signed by different countries"));
+            }
+            if (!pace.KeyAuthenticated)
+            {
+                failed.Add(new(ExitCodes.KeyNotAuthenticated, "PACE Chip Authentication used a key not covered by a valid EF.CardSecurity signature"));
+            }
+        }
+        if (pace.Status == "error" || (pace.Status == "succeeded" && (pace.Signature == "error" || pace.Csca == "error")))
+        {
+            failed.Add(new(ExitCodes.PassiveAuthenticationNotVerifiable, "EF.CardSecurity could not be verified"));
+        }
     }
 
     /// <summary>The exit code: the code of the problem that stopped reading, or of the first failed check, or 0.</summary>
@@ -219,6 +262,42 @@ public sealed class ProtocolResult
 
     /// <summary>The chip's public key algorithm and size (DG14 or DG15), for example "DH [2048 bit]".</summary>
     public string? PublicKey { get; set; }
+
+    public string? Error { get; set; }
+}
+
+/// <summary>The proof that the chip is the original one in PACE with Chip Authentication Mapping, and who signed the key
+/// (EF.CardSecurity). The values are those of <see cref="PassiveAuthenticationReport"/>.</summary>
+public sealed class PaceChipAuthenticationReport
+{
+    /// <summary>"succeeded"; "failed" (the chip did not prove that it holds the key); "error" (EF.CardSecurity uses
+    /// something that is not supported); or "not-available".</summary>
+    public string Status { get; set; } = "not-available";
+
+    /// <summary>Whether the key is covered by a valid EF.CardSecurity signature.</summary>
+    public bool KeyAuthenticated => Status == "succeeded" && Signature == "valid";
+
+    /// <summary>The chip's public key algorithm and size, for example "EC [brainpoolP256r1]".</summary>
+    public string? PublicKey { get; set; }
+
+    /// <summary>The signature of EF.CardSecurity: "valid", "invalid", "error" or "not-checked".</summary>
+    public string Signature { get; set; } = "not-checked";
+
+    public string? Signer { get; set; }
+
+    public string Csca { get; set; } = "not-checked";
+
+    public string? CscaSubject { get; set; }
+
+    public string? CscaDetail { get; set; }
+
+    /// <summary>Whether the CSCAs of EF.CardSecurity and of EF.SOD are of the same country: "match", "mismatch",
+    /// "not-verifiable" or "not-checked" (one of the two is not trusted).</summary>
+    public string CountryCheck { get; set; } = "not-checked";
+
+    public string Revocation { get; set; } = "not-checked";
+
+    public string? RevocationDetail { get; set; }
 
     public string? Error { get; set; }
 }

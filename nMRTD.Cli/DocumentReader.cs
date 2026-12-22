@@ -12,6 +12,7 @@
 using System.Globalization;
 using nMRTD.Lds;
 using nMRTD.Lds.Icao;
+using nMRTD.Protocol;
 using nMRTD.SmartCards;
 using nMRTD.Verification;
 
@@ -57,6 +58,7 @@ public sealed class DocumentReader
     private readonly PassportService passportService;
     private readonly TextWriter _out;
     private readonly ReadReport report = new();
+    private PaceChipAuthenticationResult? paceChipAuthentication;
 
     /// <param name="passportService">the opened passport service</param>
     /// <param name="log">where the progress is written (<see cref="TextWriter.Null"/> without <c>--verbose</c>)</param>
@@ -254,7 +256,11 @@ public sealed class DocumentReader
             _out.WriteLine($"EF.CardAccess is malformed ({e.Message}).");
             return false;
         }
-        PACEInfo? paceInfo = cardAccessFile.GetSecurityInfos().OfType<PACEInfo>().FirstOrDefault();
+        // A chip with Chip Authentication Mapping must also offer another mapping (Doc 9303-11, 4.4), in any order. Only
+        // the first proves that the chip is the original one.
+        List<PACEInfo> paceInfos = cardAccessFile.GetSecurityInfos().OfType<PACEInfo>().ToList();
+        PACEInfo? paceInfo = paceInfos.FirstOrDefault(info => PACEInfo.ToMappingType(info.GetObjectIdentifier()) == PACEInfo.MappingType.CAM)
+            ?? paceInfos.FirstOrDefault();
         if (paceInfo == null)
         {
             return false;
@@ -281,9 +287,21 @@ public sealed class DocumentReader
         }
 
         _out.WriteLine($"Performing PACE (protocol {paceInfo.GetObjectIdentifier()})...");
+        PACEResult pace;
         try
         {
-            passportService.DoPace(paceKey, paceInfo.GetObjectIdentifier(), staticParameters, parameterId);
+            pace = passportService.DoPace(paceKey, paceInfo.GetObjectIdentifier(), staticParameters, parameterId);
+        }
+        catch (CardServiceException e)
+        {
+            throw new ReadFailure(ExitCodes.PaceFailed, DescribePaceFailure(e), e);
+        }
+        if (pace is PACECAMResult)
+        {
+            VerifyPaceChipAuthentication(pace);
+        }
+        try
+        {
             passportService.SendSelectApplet(true);
         }
         catch (CardServiceException e)
@@ -297,6 +315,73 @@ public sealed class DocumentReader
         _out.WriteLine("PACE completed; secure messaging established.");
         return true;
     }
+
+    /// <summary>The proof that the chip is the original one in PACE with Chip Authentication Mapping
+    /// (<see cref="Verification.PaceChipAuthentication"/>). EF.CardSecurity is in the master file: this comes before the
+    /// selection of the eMRTD application.</summary>
+    private void VerifyPaceChipAuthentication(PACEResult pace)
+    {
+        byte[]? cardSecurity;
+        try
+        {
+            cardSecurity = passportService.ReadMasterFileBytes(PassportService.EF_CARD_SECURITY);
+        }
+        catch (CardServiceException e) when (!passportService.IsConnectionLost(e))
+        {
+            // The chip must give it: with an error it cannot avoid the check.
+            _out.WriteLine($"EF.CardSecurity could not be read: {Describe(e)}");
+            cardSecurity = null;
+        }
+        catch (CardServiceException e)
+        {
+            throw new ReadFailure(ExitCodes.CommunicationError, $"EF.CardSecurity could not be read: {e.Message}", e);
+        }
+
+        PaceChipAuthenticationResult result = Verification.PaceChipAuthentication.Verify(pace, cardSecurity, TrustStore);
+        paceChipAuthentication = result;
+        PaceChipAuthenticationReport output = report.PaceChipAuthentication;
+        output.Status = result.Status switch
+        {
+            ChipProofStatus.Succeeded => "succeeded",
+            ChipProofStatus.Failed => "failed",
+            _ => "error",
+        };
+        output.PublicKey = result.PublicKeyInfo == null ? null : KeyDescription.Of(result.PublicKeyInfo.GetSubjectPublicKey());
+        output.Error = result.Error?.Message ?? result.SignatureDetail;
+        output.Signature = result.Signature switch
+        {
+            SodSignatureStatus.Valid => "valid",
+            SodSignatureStatus.Invalid => "invalid",
+            _ => "error",
+        };
+        output.Signer = result.DocumentSigner?.SubjectDN.ToString();
+        if (TrustStore != null)
+        {
+            output.Csca = result.DocumentSigner == null ? "no-certificate" : CscaStatus(result.DocumentSignerStatus);
+            output.CscaSubject = result.Csca?.SubjectDN.ToString();
+            output.CscaDetail = result.DocumentSignerDetail;
+            output.Revocation = RevocationName(result.Revocation);
+            output.RevocationDetail = result.RevocationDetail;
+        }
+        _out.WriteLine($"PACE Chip Authentication: {output.Status}{(output.Error == null ? "" : $" ({output.Error})")}; "
+            + $"EF.CardSecurity signature: {output.Signature}, CSCA: {output.Csca}, revocation: {output.Revocation}.");
+    }
+
+    private static string CscaStatus(DocumentSignerStatus status) => status switch
+    {
+        DocumentSignerStatus.Trusted => "trusted",
+        DocumentSignerStatus.Untrusted => "untrusted",
+        _ => "error",
+    };
+
+    private static string RevocationName(RevocationStatus status) => status switch
+    {
+        RevocationStatus.NotChecked => "not-checked",
+        RevocationStatus.Revoked => "revoked",
+        RevocationStatus.NotRevoked => "not-revoked",
+        RevocationStatus.NoCrl => "no-crl",
+        _ => "crl-invalid",
+    };
 
     /// <summary>Why PACE failed, from the step and the status word of the chip: a refused MSE:Set AT usually means
     /// that the document does not take this kind of access key (for instance a CAN), a refused or wrong token in the
@@ -469,7 +554,19 @@ public sealed class DocumentReader
         });
 
         DescribeDocumentSigner(result);
+        if (paceChipAuthentication != null)
+        {
+            report.PaceChipAuthentication.CountryCheck = CountryCheck(paceChipAuthentication.CompareCountry(result));
+        }
     }
+
+    private static string CountryCheck(IssuingStateStatus status) => status switch
+    {
+        IssuingStateStatus.NotChecked => "not-checked",
+        IssuingStateStatus.Match => "match",
+        IssuingStateStatus.Mismatch => "mismatch",
+        _ => "not-verifiable",
+    };
 
     private static bool HasReadableHashes(SODFile sodFile)
     {
@@ -491,12 +588,7 @@ public sealed class DocumentReader
         {
             return;
         }
-        report.PassiveAuthentication.IssuingStateCheck = result.IssuingStateStatus switch
-        {
-            IssuingStateStatus.Match => "match",
-            IssuingStateStatus.Mismatch => "mismatch",
-            _ => "not-verifiable",
-        };
+        report.PassiveAuthentication.IssuingStateCheck = CountryCheck(result.IssuingStateStatus);
         string state = result.IssuingState ?? "unknown";
         _out.WriteLine(result.IssuingStateStatus switch
         {
@@ -543,12 +635,7 @@ public sealed class DocumentReader
             return;
         }
 
-        report.PassiveAuthentication.Csca = result.DocumentSignerStatus switch
-        {
-            DocumentSignerStatus.Trusted => "trusted",
-            DocumentSignerStatus.Untrusted => "untrusted",
-            _ => "error",
-        };
+        report.PassiveAuthentication.Csca = CscaStatus(result.DocumentSignerStatus);
         report.PassiveAuthentication.CscaSubject = result.Csca?.SubjectDN.ToString();
         report.PassiveAuthentication.CscaDetail = result.DocumentSignerDetail;
         _out.WriteLine(result.DocumentSignerStatus switch
@@ -579,13 +666,7 @@ public sealed class DocumentReader
             _out.WriteLine($"No CRL of {result.Csca!.SubjectDN}; CRLs given: "
                 + string.Join("; ", TrustStore.Crls.Select(crl => crl.IssuerDN.ToString()).Distinct()) + ".");
         }
-        report.PassiveAuthentication.Revocation = result.Revocation switch
-        {
-            RevocationStatus.Revoked => "revoked",
-            RevocationStatus.NotRevoked => "not-revoked",
-            RevocationStatus.NoCrl => "no-crl",
-            _ => "crl-invalid",
-        };
+        report.PassiveAuthentication.Revocation = RevocationName(result.Revocation);
         report.PassiveAuthentication.RevocationDetail = result.RevocationDetail;
         _out.WriteLine(result.Revocation == RevocationStatus.Revoked
             ? $"Document Signer certificate is REVOKED: {result.RevocationDetail}."

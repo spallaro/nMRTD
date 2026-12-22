@@ -38,7 +38,7 @@ It is a from-scratch **C# port of [JMRTD](https://jmrtd.org/)**, the reference J
   - **Active Authentication**.
   - **Secure Messaging** (DESede and AES) wrapping every subsequent APDU exchange.
 - **LDS (Logical Data Structure) parsing** — EF.COM, EF.SOD, and data groups DG1 to DG7 and DG11 to DG16 (MRZ, facial/fingerprint/iris images, additional personal/document details, security infos, and more), plus the values for Passive Authentication: the data group hashes, the CMS/PKCS#7 signature and the Document Signer certificate of EF.SOD.
-- **Document verification** (`nMRTD.Verification`, not part of JMRTD): **Passive Authentication** with the hashes, the signature of EF.SOD, the trusted CSCA certificates that the application gives (certificates and master lists) and their CRLs, and the proof of Chip and Active Authentication.
+- **Document verification** (`nMRTD.Verification`, not part of JMRTD): **Passive Authentication** with the hashes, the signature of EF.SOD, the trusted CSCA certificates that the application gives (certificates and master lists) and their CRLs, and the proof of Chip Authentication, of PACE with Chip Authentication Mapping and of Active Authentication.
 - **Biometric data models** for both **ISO/IEC 19794** (face/finger/iris, the common case) and the newer **ISO/IEC 39794** standard, wrapped per **CBEFF** (ISO/IEC 7816-11).
 - **Native AOT and trimming friendly**, with no reflection-based dispatch or serialization — built to publish as a self-contained native executable on any of the supported platforms.
 

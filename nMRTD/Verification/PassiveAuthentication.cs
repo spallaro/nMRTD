@@ -20,6 +20,8 @@ using Org.BouncyCastle.Crypto.Signers;
 using Org.BouncyCastle.Security;
 using Org.BouncyCastle.X509;
 
+using SignedData = Org.BouncyCastle.Asn1.Cms.SignedData;
+
 namespace nMRTD.Verification;
 
 /// <summary>
@@ -46,7 +48,8 @@ public static class PassiveAuthentication
 
         var result = new PassiveAuthenticationResult();
         VerifyHashes(sod, dataGroups, result);
-        VerifySignature(sod, result);
+        VerifySignature(new SignedObject(sod.GetDigestEncryptionAlgorithm, sod.GetDocSigningCertificate, sod.GetEContent,
+            sod.GetEncryptedDigest, sod.GetDigestEncryptionAlgorithmParams), result);
         if (trustStore != null)
         {
             VerifyDocumentSigner(trustStore, result);
@@ -98,17 +101,46 @@ public static class PassiveAuthentication
         }
     }
 
-    private static void VerifySignature(SODFile sod, PassiveAuthenticationResult result)
+    /// <summary>The signature, the signer and the revocation of EF.CardSecurity, which is signed as EF.SOD is. The
+    /// result has no data groups, so it is never <see cref="PassiveAuthenticationResult.IsAuthentic"/>.</summary>
+    /// <exception cref="IOException">if it is not CMS SignedData</exception>
+    internal static PassiveAuthenticationResult VerifyCardSecurity(byte[] cardSecurity, CscaTrustStore? trustStore)
+    {
+        SignedData signedData = SignedDataUtil.ReadSignedData(new MemoryStream(cardSecurity, writable: false));
+        var result = new PassiveAuthenticationResult();
+        VerifySignature(new SignedObject(
+            () => SignedDataUtil.GetDigestEncryptionAlgorithm(signedData),
+            () => SignedDataUtil.GetCertificates(signedData).LastOrDefault(),
+            () => SignedDataUtil.GetEContent(signedData),
+            () => SignedDataUtil.GetEncryptedDigest(signedData),
+            () => SignedDataUtil.GetDigestEncryptionAlgorithmParams(signedData)), result);
+        if (trustStore != null)
+        {
+            VerifyDocumentSigner(trustStore, result);
+        }
+        return result;
+    }
+
+    /// <summary>What the signature check needs of EF.SOD or EF.CardSecurity. Functions, because reading a malformed
+    /// file throws, and that is an outcome of the check.</summary>
+    private sealed record SignedObject(
+        Func<string?> Algorithm,
+        Func<X509Certificate?> Certificate,
+        Func<byte[]> Content,
+        Func<byte[]> Signature,
+        Func<RsassaPssParameters?> PssParameters);
+
+    private static void VerifySignature(SignedObject signedObject, PassiveAuthenticationResult result)
     {
         byte[] signedContent;
         byte[] signature;
         try
         {
-            result.SignatureAlgorithm = sod.GetDigestEncryptionAlgorithm();
-            result.DocumentSigner = sod.GetDocSigningCertificate();
+            result.SignatureAlgorithm = signedObject.Algorithm();
+            result.DocumentSigner = signedObject.Certificate();
             // This also compares the content with the message digest attribute (RFC 5652, 5.4).
-            signedContent = sod.GetEContent();
-            signature = sod.GetEncryptedDigest();
+            signedContent = signedObject.Content();
+            signature = signedObject.Signature();
         }
         catch (IOException e)
         {
@@ -136,7 +168,7 @@ public static class PassiveAuthentication
 
         try
         {
-            ISigner verifier = CreateVerifier(sod, result.SignatureAlgorithm, out string description);
+            ISigner verifier = CreateVerifier(signedObject, result.SignatureAlgorithm, out string description);
             verifier.Init(forSigning: false, result.DocumentSigner.GetPublicKey());
             verifier.BlockUpdate(signedContent, 0, signedContent.Length);
             bool isValid = verifier.VerifySignature(signature);
@@ -151,13 +183,13 @@ public static class PassiveAuthentication
     }
 
     /// <summary>
-    /// Creates the verifier for the EF.SOD signature. For RSASSA-PSS, <see cref="SODFile.GetDigestEncryptionAlgorithm"/>
+    /// Creates the verifier for the signature. For RSASSA-PSS, <see cref="SODFile.GetDigestEncryptionAlgorithm"/>
     /// only returns the generic name "SSAwithRSA/PSS" (as JMRTD does); the hash algorithm, the MGF1 hash and the
     /// salt length come from the algorithm parameters in the signer info.
     /// </summary>
-    private static ISigner CreateVerifier(SODFile sod, string algorithm, out string description)
+    private static ISigner CreateVerifier(SignedObject signedObject, string algorithm, out string description)
     {
-        RsassaPssParameters? pssParameters = sod.GetDigestEncryptionAlgorithmParams();
+        RsassaPssParameters? pssParameters = signedObject.PssParameters();
         if (pssParameters == null)
         {
             description = algorithm;
@@ -185,7 +217,7 @@ public static class PassiveAuthentication
         X509Certificate? documentSigner = result.DocumentSigner;
         if (documentSigner == null)
         {
-            result.SetDocumentSigner(DocumentSignerStatus.NoCertificate, null, "EF.SOD has no Document Signer certificate");
+            result.SetDocumentSigner(DocumentSignerStatus.NoCertificate, null, "there is no Document Signer certificate");
             return;
         }
 

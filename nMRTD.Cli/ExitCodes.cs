@@ -97,6 +97,14 @@ public static class ExitCodes
     /// (unknown or unsupported algorithm), or, with <c>--csca</c>, the Document Signer certificate cannot be checked
     /// against the trusted CSCAs.</summary>
     public const int PassiveAuthenticationNotVerifiable = -48;
+
+    /// <summary>The security checks in the order in which they decide the exit code: what is wrong with the document
+    /// first, what could not be checked last.</summary>
+    internal static readonly int[] CheckOrder =
+    [
+        HashMismatch, SodSignatureInvalid, DocumentSignerNotTrusted, DocumentSignerRevoked, IssuingStateMismatch,
+        ChipAuthenticationFailed, ActiveAuthenticationFailed, KeyNotAuthenticated, PassiveAuthenticationNotVerifiable,
+    ];
 }
 
 /// <summary>A problem that stops reading, with its exit code.</summary>

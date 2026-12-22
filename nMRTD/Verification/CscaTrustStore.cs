@@ -317,7 +317,7 @@ public sealed class CscaTrustStore
         }
     }
 
-    private static bool SameCountry(X509Name one, X509Name other) =>
+    internal static bool SameCountry(X509Name one, X509Name other) =>
         one.GetValueList(X509Name.C) is [var country, ..]
         && other.GetValueList(X509Name.C) is [var otherCountry, ..]
         && string.Equals(country, otherCountry, StringComparison.OrdinalIgnoreCase);

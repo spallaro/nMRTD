@@ -53,6 +53,10 @@ internal sealed class SimulatedDocument
     /// <summary>The EF.SOD signature algorithm, matching <see cref="DocumentSignerKey"/>.</summary>
     public string DocumentSignerAlgorithm { get; set; } = "SHA256withRSA";
 
+    /// <summary>EF.CardSecurity; by default, with PACE Chip Authentication Mapping, the elliptic curve Chip Authentication
+    /// keys signed by the Document Signer. Empty for a chip without it.</summary>
+    public byte[]? CardSecurity { get; set; }
+
     /// <summary>The application files, by file identifier, as personalized.</summary>
     public Dictionary<short, byte[]> Files { get; } = new();
 
@@ -188,8 +192,25 @@ internal sealed class SimulatedDocument
             }
             chip.MasterFiles[PassportService.EF_CARD_ACCESS] = new CardAccessFile(cardAccess).GetEncoded()!;
         }
+        byte[]? cardSecurity = CardSecurity;
+        if (cardSecurity == null && Pace.Any(pace => PACEInfo.ToMappingType(pace.Oid) == PACEInfo.MappingType.CAM))
+        {
+            cardSecurity = CreateCardSecurity(DocumentSignerKey, DocumentSignerCertificate,
+                ChipAuthenticationKeys.Select(key => key.KeyPair.Public).Where(key => key is ECPublicKeyParameters).ToArray());
+        }
+        if (cardSecurity is { Length: > 0 })
+        {
+            chip.MasterFiles[PassportService.EF_CARD_SECURITY] = cardSecurity;
+        }
         return chip;
     }
+
+    /// <summary>EF.CardSecurity with Chip Authentication public keys, signed with SHA256withRSA.</summary>
+    public static byte[] CreateCardSecurity(AsymmetricKeyParameter signerKey, Org.BouncyCastle.X509.X509Certificate signer,
+        params AsymmetricKeyParameter[] publicKeys) =>
+        new CardSecurityFile("SHA-256", "SHA256withRSA",
+            publicKeys.Select((key, index) => new ChipAuthenticationPublicKeyInfo(key, BigInteger.ValueOf(index + 1))),
+            signerKey, signer).GetEncoded()!;
 
     /// <summary>The PACEDomainParameterInfo protocol for a PACEInfo protocol: id-PACE-ECDH-GM for
     /// id-PACE-ECDH-GM-AES-CBC-CMAC-128, and so on.</summary>

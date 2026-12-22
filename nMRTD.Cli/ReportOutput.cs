@@ -127,6 +127,22 @@ public static class ReportOutput
             ["revocationDetail"] = pa.RevocationDetail, // dates and reason only
             ["signerCertificateValidNow"] = pa.SignerCertificateValidNow,
         };
+        PaceChipAuthenticationReport pace = report.PaceChipAuthentication;
+        tree["paceChipAuthentication"] = pace.Status == "not-available" ? null : new JsonObject
+        {
+            ["status"] = pace.Status,
+            ["keyAuthenticated"] = pace.KeyAuthenticated,
+            ["publicKey"] = pace.PublicKey,
+            ["signature"] = pace.Signature,
+            ["signer"] = options.Share ? null : pace.Signer,
+            ["csca"] = pace.Csca,
+            ["cscaSubject"] = options.Share ? null : pace.CscaSubject,
+            ["cscaDetail"] = options.Share ? null : pace.CscaDetail,
+            ["countryCheck"] = pace.CountryCheck,
+            ["revocation"] = pace.Revocation,
+            ["revocationDetail"] = pace.RevocationDetail,
+            ["error"] = pace.Error,
+        };
         tree["chipAuthentication"] = Protocol(report.ChipAuthentication);
         tree["activeAuthentication"] = Protocol(report.ActiveAuthentication);
 

@@ -25,7 +25,7 @@ public class SeparationTests
         Assert.True(files.Length > 100);
 
         // "Verification" followed by a type, or a using of the namespace; not the word in a comment or an enum member.
-        var reference = new Regex(@"nMRTD\.Verification\b|\bVerification\.(Passive|Active|Chip|Csca)|\bCscaTrustStore\b|\bPassiveAuthentication(Result)?\b\s*[.(]");
+        var reference = new Regex(@"nMRTD\.Verification\b|\bVerification\.(Passive|Active|Chip|Csca|Pace)|\bCscaTrustStore\b|\bPaceChipAuthentication(Result)?\b|\bPassiveAuthentication(Result)?\b\s*[.(]");
         Assert.DoesNotContain(files, file => reference.IsMatch(File.ReadAllText(file)));
     }
 

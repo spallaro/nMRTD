@@ -54,7 +54,7 @@ internal sealed class SimulatedChip : CardService
     public string? CvcaReference { get; init; }
     public ECPublicKeyParameters? CvcaPublicKey { get; init; }
 
-    /// <summary>Files of the master file, readable without access control (EF.CardAccess).</summary>
+    /// <summary>Files of the master file, readable without access control (EF.CardAccess), except EF.CardSecurity.</summary>
     public Dictionary<short, byte[]> MasterFiles { get; } = new();
 
     /// <summary>Files of the eMRTD application.</summary>
@@ -116,6 +116,10 @@ internal sealed class SimulatedChip : CardService
 
         /// <summary>PACE-CAM: the encrypted Chip Authentication data is not a whole number of cipher blocks.</summary>
         PaceCamUndecryptableChipAuthenticationData,
+
+        /// <summary>PACE-CAM by a copy that has no private key: with the public key as the generator of the PACE domain
+        /// parameters, it sends its mapping private key as the Chip Authentication data.</summary>
+        PaceCamForgedGenerator,
     }
 
     // ---- Observations ----
@@ -296,7 +300,7 @@ internal sealed class SimulatedChip : CardService
     {
         if (!_appletSelected)
         {
-            return true;
+            return fid != PassportService.EF_CARD_SECURITY || _accessGranted;
         }
         if (!_accessGranted)
         {
@@ -722,9 +726,13 @@ internal sealed class SimulatedChip : CardService
         else if (pace.Mapping == 6 && Fault is not (ChipFault.PaceNoToken or ChipFault.PaceTruncatedToken or ChipFault.PaceCamNoChipAuthenticationData))
         {
             var ec = (ECDomainParameters)pace.StaticParameters;
-            var staticKey = (ECPrivateKeyParameters)ChipAuthenticationKeys
-                .First(k => k.KeyPair.Private is ECPrivateKeyParameters e && e.Parameters.Curve.Equals(ec.Curve)).KeyPair.Private;
-            BigInteger caData = staticKey.D.ModInverse(ec.N).Multiply(pace.MappingPrivate).Mod(ec.N);
+            BigInteger caData = pace.MappingPrivate;
+            if (Fault != ChipFault.PaceCamForgedGenerator)
+            {
+                var staticKey = (ECPrivateKeyParameters)ChipAuthenticationKeys
+                    .First(k => k.KeyPair.Private is ECPrivateKeyParameters e && e.Parameters.Curve.Equals(ec.Curve)).KeyPair.Private;
+                caData = staticKey.D.ModInverse(ec.N).Multiply(pace.MappingPrivate).Mod(ec.N);
+            }
             byte[] iv = EncryptBlock(true, pace.EncKey, Enumerable.Repeat((byte)0xFF, 16).ToArray());
             byte[] encrypted = Cbc(true, true, pace.EncKey, iv, Pad(Fixed(caData, FieldBytes(ec.Curve)), 16));
             response = [.. response, .. Tlv.Encode(0x8A, encrypted)];

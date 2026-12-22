@@ -124,6 +124,18 @@ with the access key given (CAN or MRZ):
 - explicit domain parameters are taken from the matching `PACEDomainParameterInfo` (a proprietary
   parameter id, 32 and up, or no parameter id).
 
+A document that offers PACE with **Chip Authentication Mapping** (PACE-CAM) must offer another mapping too;
+the tool chooses PACE-CAM, because it also proves that the chip is the original one (Doc 9303-11, 4.4.3.5).
+After PACE it reads EF.CardSecurity and checks:
+
+- that the chip has the private key of a public key in that file, with the same domain parameters that PACE
+  used. If not, or if the chip does not give the file or the data, the exit code is `-43`;
+- the signature of the file, and with `--csca` the certificate that signed it, as for EF.SOD (steps 3 and 4),
+  with the same exit codes; a signature that is not valid gives `-45`;
+- with `--csca`, that the CSCA is of the same country as the one of EF.SOD (`-47`).
+
+The result is in `paceChipAuthentication`. Chip Authentication (step 5) is performed as well.
+
 | Mode | Behavior |
 |---|---|
 | default | PACE; when the document has no EF.CardAccess (or a malformed one) or no `PACEInfo`, or the parameters cannot be resolved, BAC with the MRZ access key. A CAN has no fallback (exit code `-20`). |
@@ -247,10 +259,13 @@ The result lists every failed security check with its code (`failedChecks`):
 | `-42` | With `--csca`, a Document Signer certificate not issued by a trusted CSCA (or no certificate). |
 | `-46` | With a CRL in the `--csca` path, a revoked Document Signer certificate. |
 | `-47` | With `--csca`, a trusted CSCA of another country than the issuing state in DG1. |
-| `-43` | A failed Chip Authentication. |
+| `-43` | A failed Chip Authentication, also the one of PACE-CAM. |
 | `-44` | An Active Authentication signature that does not verify. |
-| `-45` | A Chip or Active Authentication that succeeded with a key not covered by a valid EF.SOD signature. |
+| `-45` | A Chip or Active Authentication that succeeded with a key not covered by a valid EF.SOD signature (EF.CardSecurity for PACE-CAM). |
 | `-48` | A Passive Authentication that could not be completed: a hash or the EF.SOD signature that cannot be checked (unknown or unsupported algorithm), or, with `--csca`, a Document Signer certificate that cannot be checked against the trusted CSCAs (`csca` is `error`). |
+
+With PACE-CAM, `-42`, `-46`, `-47` and `-48` are also for the certificate and the signature of
+EF.CardSecurity; the description says which file it is.
 
 **Not failures**, because they say nothing against the document:
 
@@ -532,6 +547,11 @@ out:
 | `passiveAuthentication.revocation` | `"not-revoked"`, `"revoked"`, `"no-crl"`, `"crl-invalid"`, `"not-checked"` (no `.crl` in the `--csca` path, or the certificate is not trusted) |
 | `passiveAuthentication.revocationDetail` | The CRL used (its dates) and, when revoked, the revocation date and reason |
 | `passiveAuthentication.signerCertificateValidNow` | Whether the Document Signer certificate is within its validity period today |
+| `paceChipAuthentication` | The proof of PACE-CAM; `null` (left out of the text and the XML) if PACE-CAM was not used |
+| `paceChipAuthentication.status` | `"succeeded"`, `"failed"`, `"error"` (EF.CardSecurity uses something not supported) |
+| `paceChipAuthentication.keyAuthenticated` | Whether the key is covered by a valid EF.CardSecurity signature |
+| `paceChipAuthentication.signature`, `.signer`, `.csca`, `.cscaSubject`, `.cscaDetail`, `.revocation`, `.revocationDetail` | As in `passiveAuthentication`, for EF.CardSecurity |
+| `paceChipAuthentication.countryCheck` | Whether the CSCAs of EF.CardSecurity and EF.SOD are of the same country: `"match"`, `"mismatch"`, `"not-verifiable"`, `"not-checked"` (one of the two is not trusted) |
 | `chipAuthentication.status` | `"succeeded"`, `"failed"`, `"error"` (malformed DG14), `"not-available"` |
 | `activeAuthentication.status` | `"succeeded"`, `"failed"` (wrong signature), `"error"` (no usable answer), `"unverifiable"`, `"not-available"` |
 | `*.keyAuthenticated` | Whether the DG14 or DG15 key is covered by a valid EF.SOD signature |
