@@ -426,6 +426,9 @@ public static class SignedDataUtil
         // verification (GetPublicKey, reading an extension); bound its nesting depth now, before that
         // recursion can overflow the stack. Reading these raw octets does not itself parse their content.
         Io.Asn1Depth.EnsureDepth(certAsAsn1Object.SubjectPublicKeyInfo.PublicKey.GetOctets());
+        // A DSA/ECDSA signature on the certificate is an ASN.1 SEQUENCE{r,s} that Bouncy Castle decodes when the
+        // certificate is verified against its issuer; a deeply nested one would overflow the stack. Harmless for RSA.
+        Io.Asn1Depth.EnsureDepth(certAsAsn1Object.Signature.GetOctets());
         foreach (var oids in new[] { certificate.GetCriticalExtensionOids(), certificate.GetNonCriticalExtensionOids() })
         {
             if (oids == null)

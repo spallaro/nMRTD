@@ -171,6 +171,10 @@ public static class PassiveAuthentication
             ISigner verifier = CreateVerifier(signedObject, result.SignatureAlgorithm, out string description);
             verifier.Init(forSigning: false, result.DocumentSigner.GetPublicKey());
             verifier.BlockUpdate(signedContent, 0, signedContent.Length);
+            // A DSA/ECDSA signature is an ASN.1 SEQUENCE{r,s} that Bouncy Castle decodes inside VerifySignature;
+            // a deeply nested one would overflow the stack (uncatchable). Bound its depth first. Harmless for an
+            // RSA signature, whose bytes are not nested ASN.1 the scan would reject.
+            Io.Asn1Depth.EnsureDepth(signature);
             bool isValid = verifier.VerifySignature(signature);
             result.SignatureAlgorithm = description;
             result.SetSignature(isValid ? SodSignatureStatus.Valid : SodSignatureStatus.Invalid, null);

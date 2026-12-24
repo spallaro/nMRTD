@@ -11,7 +11,8 @@ code it is based on.
   decoded.** Deeply nested data could otherwise exhaust the stack in the recursive decoder. The content
   of a primitive object is now also read as the bytes arrive, instead of being allocated from the
   declared length up front. The same depth check is applied to the public key and the extension values
-  of a certificate embedded in a security object, which the decoder parses only when they are used.
+  of a certificate embedded in a security object, which the decoder parses only when they are used, and
+  to a DSA or ECDSA signature value, which the decoder parses only when the signature is verified.
 
 ## 0.12.0 (2026-12-22)
 

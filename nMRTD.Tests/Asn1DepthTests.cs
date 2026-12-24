@@ -243,6 +243,57 @@ public class Asn1DepthTests
     }
 
     [Fact]
+    public void DocumentSignerCertificateWithDeepSignatureDoesNotCrash()
+    {
+        // A DSA/ECDSA signature on the certificate is ASN.1 that Bouncy Castle decodes when the certificate is
+        // verified against its issuer; without the guard a deeply nested one overflows the stack. The signature
+        // bit string is 5000 nested SEQUENCEs; a shallow key and an ECDSA signature algorithm reach the guard.
+        var ecdsaAlg = new AlgorithmIdentifier(new DerObjectIdentifier("1.2.840.10045.4.3.2")); // ecdsa-with-SHA256
+        var spki = new DerSequence(
+            new AlgorithmIdentifier(PkcsObjectIdentifiers.RsaEncryption, DerNull.Instance),
+            new DerBitString(new byte[] { 0x30, 0x03, 0x02, 0x01, 0x01 }));
+        var tbs = new DerSequence(
+            new DerTaggedObject(true, 0, new DerInteger(2)),
+            new DerInteger(1),
+            ecdsaAlg,
+            new X509Name("CN=t"),
+            new DerSequence(new DerUtcTime("250101000000Z"), new DerUtcTime("350101000000Z")),
+            new X509Name("CN=t"),
+            spki);
+        var certificate = X509CertificateStructure.GetInstance(new DerSequence(tbs, ecdsaAlg, new DerBitString(IndefiniteNesting(5000))));
+
+        Assert.Throws<Asn1TooDeepException>(() => SignedDataUtil.DecodeCertificate(certificate));
+    }
+
+    [Fact]
+    public void DeeplyNestedEmbeddedCertificateIsSkippedNotDecoded()
+    {
+        // GetCertificates decodes each embedded certificate and skips the ones that fail; a deeply nested key must
+        // make it fail cleanly, not overflow the stack while reading the signed data. The malformed one is dropped.
+        var spki = new DerSequence(
+            new AlgorithmIdentifier(PkcsObjectIdentifiers.RsaEncryption, DerNull.Instance),
+            new DerBitString(IndefiniteNesting(5000)));
+        var sigAlg = new AlgorithmIdentifier(PkcsObjectIdentifiers.Sha256WithRsaEncryption, DerNull.Instance);
+        var tbs = new DerSequence(
+            new DerTaggedObject(true, 0, new DerInteger(2)),
+            new DerInteger(1),
+            sigAlg,
+            new X509Name("CN=t"),
+            new DerSequence(new DerUtcTime("250101000000Z"), new DerUtcTime("350101000000Z")),
+            new X509Name("CN=t"),
+            spki);
+        var certificate = new DerSequence(tbs, sigAlg, new DerBitString(new byte[] { 0 }));
+        var signedData = new Org.BouncyCastle.Asn1.Cms.SignedData(
+            new DerSet(),
+            new Org.BouncyCastle.Asn1.Cms.ContentInfo(PkcsObjectIdentifiers.Data, null),
+            new DerSet(new Asn1EncodableVector { certificate }),
+            null,
+            new DerSet());
+
+        Assert.Empty(SignedDataUtil.GetCertificates(signedData));
+    }
+
+    [Fact]
     public void RealFilesStillParse()
     {
         using (Stream sod = Fixtures.GetInputStream("/lds/bsi2008/EF_SOD.bin"))
