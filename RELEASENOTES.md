@@ -3,6 +3,15 @@
 nMRTD has its own version numbers, independent of JMRTD's; each release says which JMRTD and SCUBA
 code it is based on.
 
+## Unreleased
+
+### Fixed
+
+- **The ASN.1 of the files read from the chip is checked for excessive nesting depth before it is
+  decoded.** Deeply nested data could otherwise exhaust the stack in the recursive decoder. The content
+  of a primitive object is now also read as the bytes arrive, instead of being allocated from the
+  declared length up front.
+
 ## 0.12.0 (2026-12-22)
 
 Based on JMRTD 0.8.12-SNAPSHOT (`5222fa15`) and SCUBA 0.1.2, as 0.11.0.

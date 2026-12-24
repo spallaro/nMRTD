@@ -192,6 +192,9 @@ public abstract class SecurityInfo : AbstractLDSInfo
             if (ChipAuthenticationPublicKeyInfo.CheckRequiredIdentifier(oid))
             {
                 SubjectPublicKeyInfo subjectPublicKeyInfo = SubjectPublicKeyInfo.GetInstance(requiredData);
+                // The key itself is ASN.1 inside the bit string, which the outer check cannot see into; it is read
+                // again below (also by the PublicKeyFactory fallback), so bound its nesting depth first.
+                Io.Asn1Depth.EnsureDepth(subjectPublicKeyInfo.PublicKey.GetOctets());
                 // Util.ToPublicKey also decodes keys with standardized domain parameters (Doc 9303-11, 9.5.1), as in
                 // JMRTD 0.8.10 (d2b9471c), and rejects EC keys with a cofactor that is not positive (JMRTD 0.8.11,
                 // 7d8089df); a key it cannot decode still throws, from PublicKeyFactory or here.

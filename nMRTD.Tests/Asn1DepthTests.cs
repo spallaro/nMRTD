@@ -1,4 +1,8 @@
 using System.IO;
+using Org.BouncyCastle.Asn1;
+using Org.BouncyCastle.Asn1.Eac;
+using Org.BouncyCastle.Asn1.Pkcs;
+using Org.BouncyCastle.Asn1.X509;
 using nMRTD.Io;
 using nMRTD.Lds;
 using nMRTD.Lds.Icao;
@@ -167,6 +171,23 @@ public class Asn1DepthTests
     public void ReadSignedDataRejectsDeepNestingWithoutCrashing()
     {
         Assert.Throws<Asn1TooDeepException>(() => SignedDataUtil.ReadSignedData(new MemoryStream(IndefiniteNesting(5000))));
+    }
+
+    [Fact]
+    public void CardAccessKeyWithDeepNestingDoesNotCrash()
+    {
+        // The public key is ASN.1 inside a bit string that the outer scan treats as opaque; without the guard,
+        // PublicKeyFactory re-parsing it overflows the stack (uncatchable) while reading EF.CardAccess, before PACE.
+        // A SubjectPublicKeyInfo whose key bit string is 5000 nested SEQUENCEs, in a ChipAuthenticationPublicKeyInfo.
+        var subjectPublicKeyInfo = new SubjectPublicKeyInfo(
+            new AlgorithmIdentifier(PkcsObjectIdentifiers.RsaEncryption),
+            new DerBitString(IndefiniteNesting(5000)));
+        var securityInfo = new DerSequence(EacObjectIdentifiers.id_PK_DH, subjectPublicKeyInfo.ToAsn1Object());
+        byte[] cardAccess = new DerSet(new Asn1EncodableVector { securityInfo }).GetDerEncoded();
+
+        // Reaching here without crashing is the test; the malformed security info is skipped.
+        var file = new CardAccessFile(new MemoryStream(cardAccess));
+        Assert.Empty(file.GetSecurityInfos());
     }
 
     [Fact]

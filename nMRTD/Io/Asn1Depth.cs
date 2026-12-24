@@ -143,12 +143,25 @@ internal static class Asn1Depth
             {
                 int count = lengthByte & 0x7F;
                 long length = 0;
+                bool saturated = false;
                 for (int i = 0; i < count; i++)
                 {
-                    length = (length << 8) | (uint)ReadByteOrThrow(input, acc);
-                    if (length > int.MaxValue - 8)
+                    int b = ReadByteOrThrow(input, acc);
+                    // A length too large for a long is not refused: it just means the scope does not close
+                    // within any real file, so the walk keeps descending (and counting depth) into it. Refusing
+                    // here would let a huge declared length stop the depth check and reach the recursive decoder.
+                    if (saturated)
                     {
-                        throw new IOException("ASN.1 length too large");
+                        continue;
+                    }
+                    if (length > long.MaxValue >> 8)
+                    {
+                        length = long.MaxValue;
+                        saturated = true;
+                    }
+                    else
+                    {
+                        length = (length << 8) | (uint)b;
                     }
                 }
                 PushOrRead(input, acc, ends, constructed, length);
@@ -166,7 +179,8 @@ internal static class Asn1Depth
     {
         if (constructed)
         {
-            Push(ends, acc.Length + length);
+            long end = length > long.MaxValue - acc.Length ? long.MaxValue : acc.Length + length;
+            Push(ends, end);
         }
         else
         {
