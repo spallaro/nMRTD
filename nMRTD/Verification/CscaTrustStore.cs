@@ -34,6 +34,9 @@ public sealed class CscaTrustStore
 {
     private static readonly string[] CertificateExtensions = [".cer", ".crt", ".der", ".pem"];
 
+    /// <summary>The first byte of a DER certificate, CRL or SignedData: the tag of a SEQUENCE.</summary>
+    private const byte SequenceTag = 0x30;
+
     private readonly List<X509Certificate> certificates = [];
 
     private readonly List<X509Crl> crls = [];
@@ -94,7 +97,9 @@ public sealed class CscaTrustStore
             string extension = Path.GetExtension(file);
             if (extension.Equals(".crl", StringComparison.OrdinalIgnoreCase))
             {
-                ICollection<X509Crl> read = new X509CrlParser().ReadCrls(bytes);
+                List<X509Crl> read = Structures(bytes, "CRL", signedData => signedData.CRLs)
+                    .Select(structure => DecodeCrl(CertificateList.GetInstance(structure)))
+                    .ToList();
                 if (read.Count == 0)
                 {
                     warnings.Add($"{file}: no certificate revocation list found");
@@ -111,7 +116,9 @@ public sealed class CscaTrustStore
             }
             else
             {
-                ICollection<X509Certificate> read = new X509CertificateParser().ReadCertificates(bytes);
+                List<X509Certificate> read = Structures(bytes, "CERTIFICATE", signedData => signedData.Certificates)
+                    .Select(structure => Lds.SignedDataUtil.DecodeCertificate(X509CertificateStructure.GetInstance(structure)))
+                    .ToList();
                 if (read.Count == 0)
                 {
                     warnings.Add($"{file}: no certificate found");
@@ -119,10 +126,99 @@ public sealed class CscaTrustStore
                 certificates.AddRange(read);
             }
         }
-        catch (Exception e) when (e is IOException or ArgumentException or InvalidOperationException
+        catch (Exception e) when (e is IOException or ArgumentException or InvalidOperationException or InvalidCastException or FormatException
             or Org.BouncyCastle.Security.Certificates.CertificateException or Org.BouncyCastle.Security.Certificates.CrlException)
         {
+            // Bouncy Castle reports malformed input with unchecked exceptions of several types.
             warnings.Add($"{file}: {e.Message}");
+        }
+    }
+
+    /// <summary>
+    /// The certificate or CRL structures of a file: DER (one or more, one after the other) or PEM, each either the
+    /// structure itself or a CMS SignedData holding several. The nesting depth of everything is checked before Bouncy
+    /// Castle, which decodes ASN.1 recursively, sees it: a file is read with the same care as data from a chip.
+    /// </summary>
+    /// <param name="bytes">the content of the file</param>
+    /// <param name="pemType">the end of the type of the PEM blocks to read, such as <c>CERTIFICATE</c></param>
+    /// <param name="bundled">the structures of that kind in a SignedData</param>
+    /// <exception cref="IOException">if the file is malformed, or nested too deeply</exception>
+    private static List<Asn1Encodable> Structures(byte[] bytes, string pemType, Func<SignedData, Asn1Set?> bundled)
+    {
+        var result = new List<Asn1Encodable>();
+        foreach (byte[] encoded in EncodedObjects(bytes, pemType))
+        {
+            if (Asn1Object.FromByteArray(encoded) is not Asn1Sequence sequence)
+            {
+                throw new IOException("Was expecting an ASN.1 sequence");
+            }
+            if (sequence.Count == 2 && CmsObjectIdentifiers.SignedData.Equals(sequence[0]))
+            {
+                SignedData signedData = SignedData.GetInstance(Lds.SignedDataUtil.GetObjectFromTaggedObject(sequence[1]));
+                result.AddRange(bundled(signedData) ?? Enumerable.Empty<Asn1Encodable>());
+            }
+            else
+            {
+                result.Add(sequence);
+            }
+        }
+        return result;
+    }
+
+    /// <summary>The encoded objects of a file, each with its nesting depth checked: the DER objects at its start, or
+    /// else the content of its PEM blocks of the given type. As Bouncy Castle does, a file that does not start with
+    /// a SEQUENCE is taken as PEM, and anything that is neither is ignored.</summary>
+    private static List<byte[]> EncodedObjects(byte[] bytes, string pemType)
+    {
+        var result = new List<byte[]>();
+        using var stream = new MemoryStream(bytes, writable: false);
+        if (bytes.Length > 0 && bytes[0] == SequenceTag)
+        {
+            while (stream.Position < bytes.Length && bytes[stream.Position] == SequenceTag)
+            {
+                result.Add(Io.Asn1Depth.ReadObject(stream)!);
+            }
+            return result;
+        }
+
+        using var text = new StreamReader(stream, System.Text.Encoding.ASCII);
+        var pem = new Org.BouncyCastle.Utilities.IO.Pem.PemReader(text);
+        while (pem.ReadPemObject() is { } block)
+        {
+            if (block.Type.EndsWith(pemType, StringComparison.Ordinal))
+            {
+                Io.Asn1Depth.EnsureDepth(block.Content);
+                result.Add(block.Content);
+            }
+        }
+        return result;
+    }
+
+    /// <summary>
+    /// Builds a CRL after checking the nesting depth of what Bouncy Castle parses later on: the value of each
+    /// extension, of the CRL and of its entries, and the signature (ASN.1 for DSA and ECDSA). These are octets
+    /// inside the structure, which the check of the file as a whole does not look into.
+    /// </summary>
+    private static X509Crl DecodeCrl(CertificateList list)
+    {
+        Io.Asn1Depth.EnsureDepth(list.Signature.GetOctets());
+        EnsureDepth(list.TbsCertList.Extensions);
+        foreach (CrlEntry entry in list.GetRevokedCertificates())
+        {
+            EnsureDepth(entry.Extensions);
+        }
+        return new X509Crl(list);
+    }
+
+    private static void EnsureDepth(X509Extensions? extensions)
+    {
+        if (extensions == null)
+        {
+            return;
+        }
+        foreach (DerObjectIdentifier oid in extensions.ExtensionOids)
+        {
+            Io.Asn1Depth.EnsureDepth(extensions.GetExtension(oid).Value.GetOctets());
         }
     }
 
@@ -132,31 +228,55 @@ public sealed class CscaTrustStore
     /// <param name="encoded">the encoded master list</param>
     /// <param name="skipped">the number of certificates that could not be read</param>
     /// <exception cref="ArgumentException">if it is not a CSCA master list</exception>
+    /// <exception cref="IOException">if it is malformed, or nested too deeply</exception>
     public static List<X509Certificate> ReadMasterList(byte[] encoded, out int skipped)
     {
-        ContentInfo contentInfo = ContentInfo.GetInstance(Asn1Object.FromByteArray(encoded));
-        SignedData signedData = SignedData.GetInstance(contentInfo.Content);
-        ContentInfo content = signedData.EncapContentInfo;
-        if (!IcaoObjectIdentifiers.IdIcaoCscaMasterList.Equals(content.ContentType))
-        {
-            throw new ArgumentException($"Not a CSCA master list (content type {content.ContentType})");
-        }
-        byte[] masterListBytes = Asn1OctetString.GetInstance(content.Content).GetOctets();
-        Asn1Set certificateSet = Asn1Set.GetInstance(Asn1Sequence.GetInstance(Asn1Object.FromByteArray(masterListBytes))[1]);
-        var result = new List<X509Certificate>();
         skipped = 0;
-        foreach (Asn1Encodable element in certificateSet)
+        try
         {
-            try
+            Io.Asn1Depth.EnsureDepth(encoded);
+            if (encoded.Length == 0 || Asn1Object.FromByteArray(encoded) is not Asn1Sequence { Count: 2 } outer
+                || !CmsObjectIdentifiers.SignedData.Equals(outer[0]))
             {
-                result.Add(new X509Certificate(X509CertificateStructure.GetInstance(element)));
+                throw new ArgumentException("Not a CSCA master list (not CMS signed data)");
             }
-            catch (Exception)
+            SignedData signedData = SignedData.GetInstance(Lds.SignedDataUtil.GetObjectFromTaggedObject(outer[1]));
+            ContentInfo content = signedData.EncapContentInfo;
+            if (!IcaoObjectIdentifiers.IdIcaoCscaMasterList.Equals(content.ContentType))
             {
-                skipped++;
+                throw new ArgumentException($"Not a CSCA master list (content type {content.ContentType})");
             }
+            if (content.Content is not Asn1OctetString octets)
+            {
+                throw new ArgumentException("Not a CSCA master list (no content)");
+            }
+            byte[] masterListBytes = octets.GetOctets();
+            Io.Asn1Depth.EnsureDepth(masterListBytes);
+            if (masterListBytes.Length == 0 || Asn1Object.FromByteArray(masterListBytes) is not Asn1Sequence { Count: 2 } masterList)
+            {
+                throw new ArgumentException("Not a CSCA master list (malformed content)");
+            }
+            Asn1Set certificateSet = Asn1Set.GetInstance(masterList[1]);
+            var result = new List<X509Certificate>();
+            foreach (Asn1Encodable element in certificateSet)
+            {
+                try
+                {
+                    // Also checks the depth of what is nested inside the certificate (key, extensions, signature).
+                    result.Add(Lds.SignedDataUtil.DecodeCertificate(X509CertificateStructure.GetInstance(element)));
+                }
+                catch (Exception)
+                {
+                    skipped++;
+                }
+            }
+            return result;
         }
-        return result;
+        catch (Exception e) when (e is InvalidOperationException or InvalidCastException)
+        {
+            // Bouncy Castle reports a malformed structure with unchecked exceptions.
+            throw new IOException("Malformed CSCA master list", e);
+        }
     }
 
     /// <summary>The outcome of checking a Document Signer certificate.</summary>

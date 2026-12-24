@@ -399,6 +399,250 @@ public sealed class CscaTrustStoreTests : IDisposable
         Assert.Contains(store.Warnings, w => w.Contains("broken.crl", StringComparison.Ordinal));
     }
 
+    // ---- Malformed and deeply nested files ----
+
+    /// <summary>A run of indefinite-length nested SEQUENCEs (<c>30 80</c> per level).</summary>
+    private static byte[] Nested(int depth = 5000) => Enumerable.Repeat(new byte[] { 0x30, 0x80 }, depth).SelectMany(b => b).ToArray();
+
+    /// <summary>Loads the folder, to which a valid certificate is added: it must be the only thing read, with a
+    /// warning for each of the other files.</summary>
+    private CscaTrustStore LoadWithAValidCertificate(int badFiles = 1)
+    {
+        Issuer good = Csca(Utopia, Rsa());
+        File.WriteAllBytes(Path.Combine(folder, "zz-good.cer"), good.Certificate.GetEncoded());
+
+        CscaTrustStore store = CscaTrustStore.Load(folder);
+
+        Assert.Equal(good.Certificate, Assert.Single(store.Certificates));
+        Assert.Empty(store.Crls);
+        Assert.Equal(badFiles, store.Warnings.Count);
+        return store;
+    }
+
+    /// <summary>Bouncy Castle decodes ASN.1 recursively: a deeply nested file must be refused before it gets there,
+    /// as a stack overflow cannot be caught. Reaching the asserts at all is the first thing this tests.</summary>
+    [Theory]
+    [InlineData(".ml")]
+    [InlineData(".cer")]
+    [InlineData(".crt")]
+    [InlineData(".der")]
+    [InlineData(".pem")]
+    [InlineData(".crl")]
+    public void DeeplyNestedFileIsSkipped(string extension)
+    {
+        File.WriteAllBytes(Path.Combine(folder, "deep" + extension), Nested());
+
+        CscaTrustStore store = LoadWithAValidCertificate();
+
+        Assert.Contains("deep" + extension, store.Warnings[0]);
+        Assert.Contains("nested beyond the limit", store.Warnings[0]);
+    }
+
+    [Theory]
+    [InlineData(".pem", "CERTIFICATE")]
+    [InlineData(".crl", "X509 CRL")]
+    public void DeeplyNestedPemFileIsSkipped(string extension, string type)
+    {
+        File.WriteAllText(Path.Combine(folder, "deep" + extension),
+            $"-----BEGIN {type}-----\n{Convert.ToBase64String(Nested(), Base64FormattingOptions.InsertLineBreaks)}\n-----END {type}-----\n");
+
+        Assert.Contains("nested beyond the limit", LoadWithAValidCertificate().Warnings[0]);
+    }
+
+    [Theory]
+    [InlineData(".ml")]
+    [InlineData(".cer")]
+    [InlineData(".pem")]
+    [InlineData(".crl")]
+    public void EmptyAndGarbageFilesAreSkipped(string extension)
+    {
+        byte[][] contents =
+        [
+            [],
+            [0x00],
+            [0x30],
+            [0x30, 0x00],
+            [0x30, 0x80],
+            [0x30, 0x80, 0x00, 0x00],
+            [0x05, 0x00],
+            [0x30, 0x82, 0xFF, 0xFF, 0x01],
+            [0x30, 0x03, 0x02, 0x01, 0x2A],
+            [0x30, 0x0B, 0x06, 0x09, 0x2A, 0x86, 0x48, 0x86, 0xF7, 0x0D, 0x01, 0x07, 0x02], // SignedData without content
+            [0x30, 0x0D, 0x06, 0x09, 0x2A, 0x86, 0x48, 0x86, 0xF7, 0x0D, 0x01, 0x07, 0x02, 0xA0, 0x00],
+            [0x30, 0x0F, 0x06, 0x09, 0x2A, 0x86, 0x48, 0x86, 0xF7, 0x0D, 0x01, 0x07, 0x02, 0xA0, 0x02, 0x30, 0x00],
+            [0xFF, 0xFE, 0xFD, 0x00, 0x80, 0x1F, 0x9F, 0xFF],
+            System.Text.Encoding.ASCII.GetBytes("garbage"),
+            System.Text.Encoding.ASCII.GetBytes("-----BEGIN CERTIFICATE-----\n!!!\n-----END CERTIFICATE-----\n"),
+            System.Text.Encoding.ASCII.GetBytes("-----BEGIN X509 CRL-----\nAAAA\n-----END X509 CRL-----\n"),
+            System.Text.Encoding.ASCII.GetBytes("-----BEGIN CERTIFICATE-----\nMAA="),
+        ];
+        for (int i = 0; i < contents.Length; i++)
+        {
+            File.WriteAllBytes(Path.Combine(folder, $"bad{i:D2}{extension}"), contents[i]);
+        }
+
+        // Every file gets a warning, none an exception (such as a NullReferenceException).
+        CscaTrustStore store = LoadWithAValidCertificate(contents.Length);
+
+        Assert.All(store.Warnings, warning => Assert.Contains("bad", warning));
+    }
+
+    [Fact]
+    public void EmptyOrMalformedMasterListIsNotAMasterList()
+    {
+        Assert.Throws<ArgumentException>(() => CscaTrustStore.ReadMasterList([], out _));
+        Assert.Throws<ArgumentException>(() => CscaTrustStore.ReadMasterList([0x30, 0x00], out _));
+        Assert.Throws<nMRTD.Io.Asn1TooDeepException>(() => CscaTrustStore.ReadMasterList(Nested(), out _));
+    }
+
+    /// <summary>The list itself is an OCTET STRING in the SignedData, decoded on its own.</summary>
+    [Fact]
+    public void MasterListWithDeeplyNestedContentIsSkipped()
+    {
+        var content = new Org.BouncyCastle.Asn1.Cms.ContentInfo(Org.BouncyCastle.Asn1.Icao.IcaoObjectIdentifiers.IdIcaoCscaMasterList,
+            new Org.BouncyCastle.Asn1.DerOctetString(Nested()));
+        var signedData = new Org.BouncyCastle.Asn1.Cms.SignedData(new Org.BouncyCastle.Asn1.DerSet(), content, null, null, new Org.BouncyCastle.Asn1.DerSet());
+        File.WriteAllBytes(Path.Combine(folder, "list.ml"),
+            new Org.BouncyCastle.Asn1.Cms.ContentInfo(Org.BouncyCastle.Asn1.Cms.CmsObjectIdentifiers.SignedData, signedData).GetEncoded());
+
+        Assert.Contains("nested beyond the limit", LoadWithAValidCertificate().Warnings[0]);
+    }
+
+    /// <summary>A certificate with a deeply nested extension value (BasicConstraints, which Bouncy Castle decodes as
+    /// soon as it builds the certificate), public key or signature. They are octets inside the certificate.</summary>
+    private static Org.BouncyCastle.Asn1.DerSequence CertificateWithDeepContent(string part)
+    {
+        var algorithm = new Org.BouncyCastle.Asn1.X509.AlgorithmIdentifier(new Org.BouncyCastle.Asn1.DerObjectIdentifier("1.2.840.10045.4.3.2")); // ecdsa-with-SHA256
+        byte[] shallow = [0x30, 0x03, 0x02, 0x01, 0x01];
+        var fields = new Org.BouncyCastle.Asn1.Asn1EncodableVector
+        {
+            new Org.BouncyCastle.Asn1.DerTaggedObject(true, 0, new Org.BouncyCastle.Asn1.DerInteger(2)),
+            new Org.BouncyCastle.Asn1.DerInteger(1),
+            algorithm,
+            new Org.BouncyCastle.Asn1.X509.X509Name("CN=t"),
+            new Org.BouncyCastle.Asn1.DerSequence(new Org.BouncyCastle.Asn1.DerUtcTime("250101000000Z"), new Org.BouncyCastle.Asn1.DerUtcTime("350101000000Z")),
+            new Org.BouncyCastle.Asn1.X509.X509Name("CN=t"),
+            new Org.BouncyCastle.Asn1.DerSequence(
+                new Org.BouncyCastle.Asn1.X509.AlgorithmIdentifier(Org.BouncyCastle.Asn1.Pkcs.PkcsObjectIdentifiers.RsaEncryption, Org.BouncyCastle.Asn1.DerNull.Instance),
+                new Org.BouncyCastle.Asn1.DerBitString(part == "key" ? Nested() : shallow)),
+        };
+        if (part == "extension")
+        {
+            fields.Add(new Org.BouncyCastle.Asn1.DerTaggedObject(true, 3, new Org.BouncyCastle.Asn1.DerSequence((Org.BouncyCastle.Asn1.Asn1Encodable)
+                new Org.BouncyCastle.Asn1.DerSequence(Org.BouncyCastle.Asn1.X509.X509Extensions.BasicConstraints, new Org.BouncyCastle.Asn1.DerOctetString(Nested())))));
+        }
+        return new Org.BouncyCastle.Asn1.DerSequence(new Org.BouncyCastle.Asn1.DerSequence(fields), algorithm,
+            new Org.BouncyCastle.Asn1.DerBitString(part == "signature" ? Nested() : shallow));
+    }
+
+    [Theory]
+    [InlineData("extension")]
+    [InlineData("key")]
+    [InlineData("signature")]
+    public void CertificateFileWithDeeplyNestedContentIsSkipped(string part)
+    {
+        File.WriteAllBytes(Path.Combine(folder, "deep.cer"), CertificateWithDeepContent(part).GetEncoded());
+
+        Assert.Contains("nested beyond the limit", LoadWithAValidCertificate().Warnings[0]);
+    }
+
+    [Theory]
+    [InlineData("extension")]
+    [InlineData("key")]
+    [InlineData("signature")]
+    public void CertificateWithDeeplyNestedContentInAMasterListIsSkipped(string part)
+    {
+        Issuer listed = Csca("C=CC, CN=CSCA ML", Rsa());
+        var list = new Org.BouncyCastle.Asn1.DerSequence(new Org.BouncyCastle.Asn1.DerInteger(0),
+            new Org.BouncyCastle.Asn1.DerSet(new Org.BouncyCastle.Asn1.Asn1Encodable[] { listed.Certificate.CertificateStructure, CertificateWithDeepContent(part) }));
+        var content = new Org.BouncyCastle.Asn1.Cms.ContentInfo(Org.BouncyCastle.Asn1.Icao.IcaoObjectIdentifiers.IdIcaoCscaMasterList,
+            new Org.BouncyCastle.Asn1.DerOctetString(list.GetEncoded()));
+        var signedData = new Org.BouncyCastle.Asn1.Cms.SignedData(new Org.BouncyCastle.Asn1.DerSet(), content, null, null, new Org.BouncyCastle.Asn1.DerSet());
+        File.WriteAllBytes(Path.Combine(folder, "list.ml"),
+            new Org.BouncyCastle.Asn1.Cms.ContentInfo(Org.BouncyCastle.Asn1.Cms.CmsObjectIdentifiers.SignedData, signedData).GetEncoded());
+
+        CscaTrustStore store = CscaTrustStore.Load(folder);
+
+        Assert.Equal(listed.Certificate, Assert.Single(store.Certificates));
+        Assert.Contains("1 certificate(s) of the master list could not be read", Assert.Single(store.Warnings));
+    }
+
+    /// <summary>The extensions of a CRL and of its entries, and its signature, are octets inside the CRL that Bouncy
+    /// Castle decodes later: the issuing distribution point as soon as it builds the CRL.</summary>
+    [Theory]
+    [InlineData("extension")]
+    [InlineData("entry extension")]
+    [InlineData("signature")]
+    public void CrlFileWithDeeplyNestedContentIsSkipped(string part)
+    {
+        var algorithm = new Org.BouncyCastle.Asn1.X509.AlgorithmIdentifier(new Org.BouncyCastle.Asn1.DerObjectIdentifier("1.2.840.10045.4.3.2"));
+        var deep = new Org.BouncyCastle.Asn1.DerOctetString(Nested());
+        var entry = new Org.BouncyCastle.Asn1.Asn1EncodableVector { new Org.BouncyCastle.Asn1.DerInteger(7), new Org.BouncyCastle.Asn1.DerUtcTime("250601000000Z") };
+        if (part == "entry extension")
+        {
+            entry.Add(new Org.BouncyCastle.Asn1.DerSequence((Org.BouncyCastle.Asn1.Asn1Encodable)new Org.BouncyCastle.Asn1.DerSequence(Org.BouncyCastle.Asn1.X509.X509Extensions.CertificateIssuer, deep)));
+        }
+        var fields = new Org.BouncyCastle.Asn1.Asn1EncodableVector
+        {
+            new Org.BouncyCastle.Asn1.DerInteger(1),
+            algorithm,
+            new Org.BouncyCastle.Asn1.X509.X509Name("CN=t"),
+            new Org.BouncyCastle.Asn1.DerUtcTime("250101000000Z"),
+            new Org.BouncyCastle.Asn1.DerSequence((Org.BouncyCastle.Asn1.Asn1Encodable)new Org.BouncyCastle.Asn1.DerSequence(entry)),
+        };
+        if (part == "extension")
+        {
+            fields.Add(new Org.BouncyCastle.Asn1.DerTaggedObject(true, 0, new Org.BouncyCastle.Asn1.DerSequence((Org.BouncyCastle.Asn1.Asn1Encodable)
+                new Org.BouncyCastle.Asn1.DerSequence(Org.BouncyCastle.Asn1.X509.X509Extensions.IssuingDistributionPoint, deep))));
+        }
+        var crl = new Org.BouncyCastle.Asn1.DerSequence(new Org.BouncyCastle.Asn1.DerSequence(fields), algorithm,
+            new Org.BouncyCastle.Asn1.DerBitString(part == "signature" ? Nested() : [0x30, 0x03, 0x02, 0x01, 0x01]));
+        File.WriteAllBytes(Path.Combine(folder, "deep.crl"), crl.GetEncoded());
+
+        Assert.Contains("nested beyond the limit", LoadWithAValidCertificate().Warnings[0]);
+    }
+
+    [Fact]
+    public void SeveralCertificatesAndCrlsInAFileAreStillRead()
+    {
+        Issuer one = Csca("C=AA, CN=CSCA 1", Rsa());
+        Issuer two = Csca("C=BB, CN=CSCA 2", Rsa());
+        Issuer three = Csca("C=CC, CN=CSCA 3", Ec(), "SHA256WITHECDSA");
+        // DER, one after the other, and a line break at the end.
+        File.WriteAllBytes(Path.Combine(folder, "a.cer"), [.. one.Certificate.GetEncoded(), .. two.Certificate.GetEncoded(), 0x0D, 0x0A]);
+        // PEM after other text, as OpenSSL writes it with -text.
+        File.WriteAllText(Path.Combine(folder, "b.pem"), "Certificate:\n    Data:\n" + ToPem(three.Certificate) + ToPem(one.Certificate));
+        File.WriteAllBytes(Path.Combine(folder, "c.crl"), [.. Crl(one).GetEncoded(), .. Crl(two).GetEncoded()]);
+        File.WriteAllText(Path.Combine(folder, "d.crl"), ToPem(Crl(two)) + ToPem(Crl(one)));
+
+        CscaTrustStore store = CscaTrustStore.Load(folder);
+
+        Assert.Empty(store.Warnings);
+        Assert.Equal([one.Certificate, two.Certificate, three.Certificate, one.Certificate], store.Certificates);
+        Assert.Equal(4, store.Crls.Count);
+        Assert.True(store.CheckDocumentSigner(DocumentSigner(three, Ec().Public, "SHA256WITHECDSA")).Trusted);
+        Assert.Equal(RevocationStatus.NotRevoked, store.CheckRevocation(DocumentSigner(two, Rsa().Public), two.Certificate).Status);
+    }
+
+    /// <summary>A certificate file can also be a CMS SignedData with the certificates in it (PKCS #7, <c>.p7b</c>).</summary>
+    [Fact]
+    public void CertificatesInSignedDataAreStillRead()
+    {
+        Issuer one = Csca("C=AA, CN=CSCA 1", Rsa());
+        Issuer two = Csca("C=BB, CN=CSCA 2", Rsa());
+        var signedData = new Org.BouncyCastle.Asn1.Cms.SignedData(new Org.BouncyCastle.Asn1.DerSet(),
+            new Org.BouncyCastle.Asn1.Cms.ContentInfo(Org.BouncyCastle.Asn1.Cms.CmsObjectIdentifiers.Data, null),
+            new Org.BouncyCastle.Asn1.DerSet(new Org.BouncyCastle.Asn1.Asn1Encodable[] { one.Certificate.CertificateStructure, two.Certificate.CertificateStructure }),
+            null, new Org.BouncyCastle.Asn1.DerSet());
+        File.WriteAllBytes(Path.Combine(folder, "bundle.cer"),
+            new Org.BouncyCastle.Asn1.Cms.ContentInfo(Org.BouncyCastle.Asn1.Cms.CmsObjectIdentifiers.SignedData, signedData).GetEncoded());
+
+        CscaTrustStore store = CscaTrustStore.Load(folder);
+
+        Assert.Empty(store.Warnings);
+        Assert.Equal(2, store.Certificates.Count);
+    }
+
     private static string ToPem(object pemObject)
     {
         var writer = new StringWriter();
