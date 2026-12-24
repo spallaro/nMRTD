@@ -441,6 +441,7 @@ public static class Util
     /// <returns>signature without wrappers</returns>
     public static byte[] GetRawECDSASignature(byte[] signedData, int keySize)
     {
+        Io.Asn1Depth.EnsureDepth(signedData);
         using var input = new MemoryStream(signedData, writable: false);
         var asn1In = new Asn1InputStream(input);
         using var outputStream = new MemoryStream();

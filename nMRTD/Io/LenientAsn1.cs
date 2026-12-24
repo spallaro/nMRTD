@@ -41,6 +41,7 @@ internal static class LenientAsn1
     /// <exception cref="Exception">the exception of the first attempt, if the second is not made or fails too</exception>
     public static T Decode<T>(byte[] encoded, Func<byte[], T> decoder)
     {
+        Asn1Depth.EnsureDepth(encoded);
         try
         {
             return decoder(encoded);

@@ -24,8 +24,12 @@ public static class ASN1Util
     /// <summary>Reads a single ASN.1 object from the given stream.</summary>
     public static Asn1Encodable ReadAsn1Object(Stream inputStream)
     {
-        var asn1InputStream = new Asn1InputStream(inputStream);
-        return asn1InputStream.ReadObject();
+        byte[]? encoded = Io.Asn1Depth.ReadObject(inputStream);
+        if (encoded == null)
+        {
+            throw new IOException("No ASN.1 object in the stream");
+        }
+        return Asn1Object.FromByteArray(encoded);
     }
 
     /// <summary>Checks whether an ASN1 object is a tagged object with a specific tag class and tag number.

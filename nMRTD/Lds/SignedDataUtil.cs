@@ -112,8 +112,8 @@ public static class SignedDataUtil
     {
         try
         {
-            var asn1InputStream = new Asn1InputStream(inputStream);
-            Asn1Object? obj = asn1InputStream.ReadObject();
+            byte[]? encoded = Io.Asn1Depth.ReadObject(inputStream);
+            Asn1Object? obj = encoded == null ? null : Asn1Object.FromByteArray(encoded);
             if (obj is not Asn1Sequence sequence)
             {
                 throw new IOException($"Was expecting a DER sequence, found {(obj == null ? "no content" : obj.GetType().Name)}");
@@ -366,17 +366,16 @@ public static class SignedDataUtil
         var result = new List<Asn1Object>();
         byte[] octets = octetString.GetOctets();
         using var stream = new MemoryStream(octets, writable: false);
-        var derInputStream = new Asn1InputStream(stream);
         try
         {
             while (true)
             {
-                Asn1Object? derObject = derInputStream.ReadObject();
-                if (derObject == null)
+                byte[]? encoded = Io.Asn1Depth.ReadObject(stream);
+                if (encoded == null)
                 {
                     break;
                 }
-                result.Add(derObject);
+                result.Add(Asn1Object.FromByteArray(encoded));
             }
         }
         catch (IOException)

@@ -1,0 +1,184 @@
+using System.IO;
+using nMRTD.Io;
+using nMRTD.Lds;
+using nMRTD.Lds.Icao;
+using nMRTD.Tests.Helpers;
+
+namespace nMRTD.Tests;
+
+/// <summary>
+/// Regression tests for the guard against deeply nested ASN.1 from the chip. Before the guard, a file
+/// of nested constructed objects overflowed the stack inside Bouncy Castle, which tears down the whole
+/// process with an uncatchable <c>StackOverflowException</c>. If that regressed, these tests would
+/// crash the test host, which still fails the build.
+/// </summary>
+public class Asn1DepthTests
+{
+    /// <summary>A run of indefinite-length nested SEQUENCEs (<c>30 80</c> per level), the cheapest deep nesting.</summary>
+    private static byte[] IndefiniteNesting(int depth)
+    {
+        byte[] bytes = new byte[depth * 2];
+        for (int i = 0; i < depth; i++)
+        {
+            bytes[2 * i] = 0x30;
+            bytes[2 * i + 1] = 0x80;
+        }
+        return bytes;
+    }
+
+    /// <summary>A complete definite-length object: <paramref name="depth"/> nested SEQUENCEs around a NULL.</summary>
+    private static byte[] DefiniteNesting(int depth)
+    {
+        byte[] current = [0x05, 0x00];
+        for (int i = 0; i < depth; i++)
+        {
+            int length = current.Length;
+            byte[] wrapped = new byte[length + 6];
+            wrapped[0] = 0x30;
+            wrapped[1] = 0x84;
+            wrapped[2] = (byte)(length >> 24);
+            wrapped[3] = (byte)(length >> 16);
+            wrapped[4] = (byte)(length >> 8);
+            wrapped[5] = (byte)length;
+            current.CopyTo(wrapped, 6);
+            current = wrapped;
+        }
+        return current;
+    }
+
+    /// <summary><paramref name="depth"/> nested SEQUENCEs, each with a non-minimal 5-octet (leading-zero) length.</summary>
+    private static byte[] LeadingZeroLengthNesting(int depth)
+    {
+        byte[] current = [0x05, 0x00];
+        for (int i = 0; i < depth; i++)
+        {
+            int length = current.Length;
+            byte[] wrapped = new byte[length + 7];
+            wrapped[0] = 0x30;
+            wrapped[1] = 0x85;
+            wrapped[2] = 0x00;
+            wrapped[3] = (byte)(length >> 24);
+            wrapped[4] = (byte)(length >> 16);
+            wrapped[5] = (byte)(length >> 8);
+            wrapped[6] = (byte)length;
+            current.CopyTo(wrapped, 7);
+            current = wrapped;
+        }
+        return current;
+    }
+
+    [Fact]
+    public void NonMinimalLengthOctetsDoNotBypassTheLimit()
+    {
+        // A pass-through scanner that rejected >4 length octets would miss this; the guard must still count it.
+        Assert.Throws<Asn1TooDeepException>(() => Asn1Depth.EnsureDepth(LeadingZeroLengthNesting(Asn1Depth.MaxDepth + 1)));
+    }
+
+    [Fact]
+    public void ChildrenThatOverrunTheirParentDoNotBypassTheLimit()
+    {
+        // Each level declares 0x7FFF bytes of content it does not have; depth is still counted at every opening.
+        using var ms = new MemoryStream();
+        for (int i = 0; i < Asn1Depth.MaxDepth + 1; i++)
+        {
+            ms.Write([0x30, 0x82, 0x7F, 0xFF]);
+        }
+        Assert.Throws<Asn1TooDeepException>(() => Asn1Depth.EnsureDepth(ms.ToArray()));
+    }
+
+    [Fact]
+    public void NestingUpToTheLimitIsAccepted()
+    {
+        // Exactly MaxDepth nested SEQUENCEs: the depth gate lets it through (it fails later, or not, on its own merits).
+        Asn1Depth.EnsureDepth(DefiniteNesting(Asn1Depth.MaxDepth));
+    }
+
+    [Fact]
+    public void NestingBeyondTheLimitIsRejected()
+    {
+        Assert.Throws<Asn1TooDeepException>(() => Asn1Depth.EnsureDepth(DefiniteNesting(Asn1Depth.MaxDepth + 1)));
+    }
+
+    [Fact]
+    public void DeepIndefiniteNestingIsRejected()
+    {
+        Assert.Throws<Asn1TooDeepException>(() => Asn1Depth.EnsureDepth(IndefiniteNesting(5000)));
+    }
+
+    [Fact]
+    public void TheExceptionIsAnIOException()
+    {
+        // So that the existing handlers for malformed files catch it too.
+        Assert.IsAssignableFrom<IOException>(new Asn1TooDeepException(Asn1Depth.MaxDepth));
+    }
+
+    [Fact]
+    public void MalformedButShallowDataIsLeftToTheRealParser()
+    {
+        // EnsureDepth only ever adds a depth refusal; a truncated-but-shallow buffer passes it silently.
+        Asn1Depth.EnsureDepth([0x30, 0x05, 0x02, 0x01]); // SEQUENCE claiming 5 bytes, truncated
+    }
+
+    [Fact]
+    public void ReadObjectReturnsNullAtEndOfStream()
+    {
+        using var stream = new MemoryStream([]);
+        Assert.Null(Asn1Depth.ReadObject(stream));
+    }
+
+    [Fact]
+    public void ReadObjectReadsExactlyOneObjectAndLeavesTheRest()
+    {
+        // Two objects back to back: NULL (05 00) then a one-byte INTEGER (02 01 07).
+        using var stream = new MemoryStream([0x05, 0x00, 0x02, 0x01, 0x07]);
+
+        byte[]? first = Asn1Depth.ReadObject(stream);
+        Assert.Equal([0x05, 0x00], first);
+
+        byte[]? second = Asn1Depth.ReadObject(stream);
+        Assert.Equal([0x02, 0x01, 0x07], second);
+
+        Assert.Null(Asn1Depth.ReadObject(stream));
+    }
+
+    [Fact]
+    public void ReadObjectRejectsDeepNesting()
+    {
+        using var stream = new MemoryStream(IndefiniteNesting(5000));
+        Assert.Throws<Asn1TooDeepException>(() => Asn1Depth.ReadObject(stream));
+    }
+
+    [Fact]
+    public void ReadObjectDoesNotAllocateFromAnOversizedDeclaredLength()
+    {
+        // OCTET STRING declaring 100 MB over a stream that holds only 4 bytes: must end in EndOfStream, not OOM.
+        using var stream = new MemoryStream([0x04, 0x84, 0x05, 0xF5, 0xE1, 0x00, 0x01, 0x02, 0x03, 0x04]);
+        Assert.Throws<EndOfStreamException>(() => Asn1Depth.ReadObject(stream));
+    }
+
+    [Fact]
+    public void CardAccessFileRejectsDeepNestingWithoutCrashing()
+    {
+        // EF.CardAccess is read before PACE, so this is the unauthenticated case.
+        Assert.Throws<Asn1TooDeepException>(() => new CardAccessFile(new MemoryStream(IndefiniteNesting(5000))));
+    }
+
+    [Fact]
+    public void ReadSignedDataRejectsDeepNestingWithoutCrashing()
+    {
+        Assert.Throws<Asn1TooDeepException>(() => SignedDataUtil.ReadSignedData(new MemoryStream(IndefiniteNesting(5000))));
+    }
+
+    [Fact]
+    public void RealFilesStillParse()
+    {
+        using (Stream sod = Fixtures.GetInputStream("/lds/bsi2008/EF_SOD.bin"))
+        {
+            _ = new SODFile(sod);
+        }
+        using (Stream dg14 = Fixtures.GetInputStream("/lds/bsi2008/Datagroup14.bin"))
+        {
+            _ = new DG14File(dg14);
+        }
+    }
+}

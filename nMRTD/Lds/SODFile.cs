@@ -402,7 +402,9 @@ public class SODFile : AbstractTaggedLDSFile
             // It is not logged here (see the porting conventions in DOCUMENTATION.md).
         }
 
-        using var stream = new MemoryStream(eContent.GetOctets(), writable: false);
+        byte[] octets = eContent.GetOctets();
+        Io.Asn1Depth.EnsureDepth(octets);
+        using var stream = new MemoryStream(octets, writable: false);
         var inputStream = new Asn1InputStream(stream);
         Asn1Object? firstObject = inputStream.ReadObject();
         if (firstObject is not Asn1Sequence)
