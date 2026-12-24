@@ -191,6 +191,29 @@ public class Asn1DepthTests
     }
 
     [Fact]
+    public void DocumentSignerCertificateWithDeepKeyDoesNotCrash()
+    {
+        // The Document Signer certificate embedded in EF.SOD is attacker-controlled. Its public key is ASN.1
+        // inside a bit string that Bouncy Castle re-parses lazily during verification (GetPublicKey); without
+        // the guard a deeply nested key overflows the stack (uncatchable). Build a certificate structure whose
+        // key bit string is 5000 nested SEQUENCEs and confirm DecodeCertificate rejects it as an IOException.
+        var sigAlg = new AlgorithmIdentifier(PkcsObjectIdentifiers.Sha256WithRsaEncryption, DerNull.Instance);
+        var tbs = new DerSequence(
+            new DerTaggedObject(true, 0, new DerInteger(2)),
+            new DerInteger(1),
+            sigAlg,
+            new X509Name("CN=t"),
+            new DerSequence(new DerUtcTime("250101000000Z"), new DerUtcTime("350101000000Z")),
+            new X509Name("CN=t"),
+            new DerSequence(
+                new AlgorithmIdentifier(PkcsObjectIdentifiers.RsaEncryption, DerNull.Instance),
+                new DerBitString(IndefiniteNesting(5000))));
+        var certificate = X509CertificateStructure.GetInstance(new DerSequence(tbs, sigAlg, new DerBitString(new byte[] { 0 })));
+
+        Assert.Throws<Asn1TooDeepException>(() => SignedDataUtil.DecodeCertificate(certificate));
+    }
+
+    [Fact]
     public void RealFilesStillParse()
     {
         using (Stream sod = Fixtures.GetInputStream("/lds/bsi2008/EF_SOD.bin"))

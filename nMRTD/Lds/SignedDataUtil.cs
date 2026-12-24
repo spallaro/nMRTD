@@ -419,7 +419,29 @@ public static class SignedDataUtil
     {
         byte[] certSpec = certAsAsn1Object.GetDerEncoded();
         var parser = new X509CertificateParser();
-        return parser.ReadCertificate(certSpec);
+        X509Certificate certificate = parser.ReadCertificate(certSpec);
+
+        // The certificate structure is already depth-bounded by the caller, but the content of its public key
+        // bit string and of each extension value is ASN.1 that Bouncy Castle re-parses lazily during
+        // verification (GetPublicKey, reading an extension); bound its nesting depth now, before that
+        // recursion can overflow the stack. Reading these raw octets does not itself parse their content.
+        Io.Asn1Depth.EnsureDepth(certAsAsn1Object.SubjectPublicKeyInfo.PublicKey.GetOctets());
+        foreach (var oids in new[] { certificate.GetCriticalExtensionOids(), certificate.GetNonCriticalExtensionOids() })
+        {
+            if (oids == null)
+            {
+                continue;
+            }
+            foreach (string oid in oids)
+            {
+                if (certificate.GetExtensionValue(new DerObjectIdentifier(oid)) is { } value)
+                {
+                    Io.Asn1Depth.EnsureDepth(value.GetOctets());
+                }
+            }
+        }
+
+        return certificate;
     }
 
     /// <summary>Creates a signed data structure, for inclusion in a security object.</summary>
