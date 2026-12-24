@@ -37,6 +37,9 @@ public sealed class CscaTrustStore
     /// <summary>The first byte of a DER certificate, CRL or SignedData: the tag of a SEQUENCE.</summary>
     private const byte SequenceTag = 0x30;
 
+    /// <summary>The type of a PEM block with a CMS SignedData, which can hold certificates and CRLs.</summary>
+    private const string Pkcs7PemType = "PKCS7";
+
     private readonly List<X509Certificate> certificates = [];
 
     private readonly List<X509Crl> crls = [];
@@ -166,7 +169,7 @@ public sealed class CscaTrustStore
     }
 
     /// <summary>The encoded objects of a file, each with its nesting depth checked: the DER objects at its start, or
-    /// else the content of its PEM blocks of the given type. As Bouncy Castle does, a file that does not start with
+    /// else the content of its PEM blocks of the given type or PKCS7. As Bouncy Castle does, a file that does not start with
     /// a SEQUENCE is taken as PEM, and anything that is neither is ignored.</summary>
     private static List<byte[]> EncodedObjects(byte[] bytes, string pemType)
     {
@@ -185,7 +188,7 @@ public sealed class CscaTrustStore
         var pem = new Org.BouncyCastle.Utilities.IO.Pem.PemReader(text);
         while (pem.ReadPemObject() is { } block)
         {
-            if (block.Type.EndsWith(pemType, StringComparison.Ordinal))
+            if (block.Type.EndsWith(pemType, StringComparison.Ordinal) || block.Type == Pkcs7PemType)
             {
                 Io.Asn1Depth.EnsureDepth(block.Content);
                 result.Add(block.Content);

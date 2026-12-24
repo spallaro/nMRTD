@@ -187,7 +187,7 @@ With `--csca`, the tool checks that the Document Signer certificate was issued b
 (CSCA) you trust, which completes Passive Authentication (ICAO Doc 9303-12):
 
 - **Certificates:** read from `.cer`, `.crt`, `.der` and `.pem` files (DER or PEM, one or more per
-  file) and from ICAO CSCA master lists (`.ml`: CMS signed data with content type
+  file, also in a PKCS #7 bundle) and from ICAO CSCA master lists (`.ml`: CMS signed data with content type
   `id-icao-cscaMasterList`). With a folder, every file with one of these extensions is read. Files and
   master list entries that cannot be read are skipped (listed with `--verbose`). A path that does not
   exist, or from which no certificate can be read, ends with exit code `-3`.

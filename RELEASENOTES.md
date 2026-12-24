@@ -5,14 +5,26 @@ code it is based on.
 
 ## Unreleased
 
+Based on JMRTD 0.8.12-SNAPSHOT (`5222fa15`) and SCUBA 0.1.2, as 0.12.0.
+
+### Added
+
+- **`CscaTrustStore` and `--csca` read PKCS #7 files in PEM** (`-----BEGIN PKCS7-----`), with the certificates
+  or the CRLs in them. Until now only the DER form was read.
+- **`Asn1TooDeepException`**, an `IOException`, for ASN.1 nested more than 64 levels deep.
+
 ### Fixed
 
-- **The ASN.1 of the files read from the chip is checked for excessive nesting depth before it is
-  decoded.** Deeply nested data could otherwise exhaust the stack in the recursive decoder. The content
-  of a primitive object is now also read as the bytes arrive, instead of being allocated from the
-  declared length up front. The same depth check is applied to the public key and the extension values
-  of a certificate embedded in a security object, which the decoder parses only when they are used, and
-  to a DSA or ECDSA signature value, which the decoder parses only when the signature is verified.
+- **Security: a chip could end the application with deeply nested ASN.1.** The decoder is recursive, and in .NET
+  the exhaustion of the stack cannot be caught. This includes EF.CardAccess, which is read before PACE, so
+  without knowing the access key. The nesting depth is now checked before decoding: in the files of the chip,
+  and in the public key, the extension values and the DSA or ECDSA signature inside a certificate or a security
+  object, which are decoded only later. All the earlier versions are affected.
+- **The same check for the files of `CscaTrustStore` and `--csca`:** master lists, certificates and CRLs. A file
+  that is nested too deeply, empty or malformed is skipped with a warning, and the others are still loaded.
+  `ReadMasterList` throws an `IOException` for a malformed list.
+- **The content of an ASN.1 object is read as the bytes arrive**, and no longer into a buffer of the declared
+  length, when a file is decoded directly from a stream.
 
 ## 0.12.0 (2026-12-22)
 

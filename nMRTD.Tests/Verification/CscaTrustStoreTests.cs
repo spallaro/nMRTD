@@ -441,6 +441,8 @@ public sealed class CscaTrustStoreTests : IDisposable
     [Theory]
     [InlineData(".pem", "CERTIFICATE")]
     [InlineData(".crl", "X509 CRL")]
+    [InlineData(".pem", "PKCS7")]
+    [InlineData(".crl", "PKCS7")]
     public void DeeplyNestedPemFileIsSkipped(string extension, string type)
     {
         File.WriteAllText(Path.Combine(folder, "deep" + extension),
@@ -641,6 +643,29 @@ public sealed class CscaTrustStoreTests : IDisposable
 
         Assert.Empty(store.Warnings);
         Assert.Equal(2, store.Certificates.Count);
+    }
+
+    /// <summary>The same as PEM, which Bouncy Castle's own parsers do not read.</summary>
+    [Fact]
+    public void CertificatesAndCrlsInAPkcs7PemFileAreRead()
+    {
+        Issuer one = Csca("C=AA, CN=CSCA 1", Rsa());
+        Issuer two = Csca("C=BB, CN=CSCA 2", Rsa());
+        var signedData = new Org.BouncyCastle.Asn1.Cms.SignedData(new Org.BouncyCastle.Asn1.DerSet(),
+            new Org.BouncyCastle.Asn1.Cms.ContentInfo(Org.BouncyCastle.Asn1.Cms.CmsObjectIdentifiers.Data, null),
+            new Org.BouncyCastle.Asn1.DerSet(new Org.BouncyCastle.Asn1.Asn1Encodable[] { one.Certificate.CertificateStructure, two.Certificate.CertificateStructure }),
+            new Org.BouncyCastle.Asn1.DerSet(Org.BouncyCastle.Asn1.Asn1Object.FromByteArray(Crl(one).GetEncoded())),
+            new Org.BouncyCastle.Asn1.DerSet());
+        byte[] encoded = new Org.BouncyCastle.Asn1.Cms.ContentInfo(Org.BouncyCastle.Asn1.Cms.CmsObjectIdentifiers.SignedData, signedData).GetEncoded();
+        string pem = $"-----BEGIN PKCS7-----\n{Convert.ToBase64String(encoded, Base64FormattingOptions.InsertLineBreaks)}\n-----END PKCS7-----\n";
+        File.WriteAllText(Path.Combine(folder, "bundle.pem"), pem);
+        File.WriteAllText(Path.Combine(folder, "bundle.crl"), pem);
+
+        CscaTrustStore store = CscaTrustStore.Load(folder);
+
+        Assert.Empty(store.Warnings);
+        Assert.Equal([one.Certificate, two.Certificate], store.Certificates);
+        Assert.Equal(Crl(one).IssuerDN, Assert.Single(store.Crls).IssuerDN);
     }
 
     private static string ToPem(object pemObject)
