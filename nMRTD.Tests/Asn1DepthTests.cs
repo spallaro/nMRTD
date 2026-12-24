@@ -213,20 +213,23 @@ public class Asn1DepthTests
         Assert.Throws<Asn1TooDeepException>(() => SignedDataUtil.DecodeCertificate(certificate));
     }
 
-    [Fact]
-    public void DocumentSignerCertificateWithDeepExtensionDoesNotCrash()
+    [Theory]
+    [InlineData("2.5.29.19")] // BasicConstraints: Bouncy Castle parses it eagerly in the certificate constructor
+    [InlineData("2.5.29.15")] // KeyUsage: also parsed eagerly
+    [InlineData("2.5.29.14")] // SubjectKeyIdentifier: parsed lazily, when the extension is read
+    public void DocumentSignerCertificateWithDeepExtensionDoesNotCrash(string oid)
     {
-        // An extension value of the embedded certificate is an OCTET STRING whose content Bouncy Castle parses
-        // only when the extension is read (X509ExtensionUtilities.FromExtensionValue during trust-store matching);
-        // without the guard a deeply nested value overflows the stack. A shallow public key keeps the key guard
-        // from firing first, so this exercises the extension path. Extensions are [3] EXPLICIT SEQUENCE OF Extension.
+        // An extension value is an OCTET STRING whose content Bouncy Castle parses as ASN.1; for some extensions
+        // in the certificate constructor, for others only when the extension is read. Without the guard a deeply
+        // nested value overflows the stack. A shallow public key keeps the key guard from firing first, so this
+        // exercises the extension path. Extensions are [3] EXPLICIT SEQUENCE OF Extension.
         var sigAlg = new AlgorithmIdentifier(PkcsObjectIdentifiers.Sha256WithRsaEncryption, DerNull.Instance);
         var spki = new DerSequence(
             new AlgorithmIdentifier(PkcsObjectIdentifiers.RsaEncryption, DerNull.Instance),
             new DerBitString(new byte[] { 0x30, 0x03, 0x02, 0x01, 0x01 }));
         var extensions = new DerTaggedObject(true, 3, new DerSequence(new Asn1EncodableVector
         {
-            new DerSequence(X509Extensions.SubjectKeyIdentifier, new DerOctetString(IndefiniteNesting(5000))),
+            new DerSequence(new DerObjectIdentifier(oid), new DerOctetString(IndefiniteNesting(5000))),
         }));
         var tbs = new DerSequence(
             new DerTaggedObject(true, 0, new DerInteger(2)),

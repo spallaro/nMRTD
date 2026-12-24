@@ -3,6 +3,7 @@ using nMRTD.Lds.Icao;
 using nMRTD.SmartCards;
 using nMRTD.Tests.Helpers;
 using nMRTD.Verification;
+using Org.BouncyCastle.Asn1;
 using Org.BouncyCastle.Crypto;
 using Org.BouncyCastle.X509;
 using static nMRTD.Tests.EndToEnd.EndToEnd;
@@ -447,5 +448,70 @@ public class DocumentVerificationTests
         Assert.Equal(ChipProofStatus.NotVerifiable, ActiveAuthentication.Verify(ec, null, new byte[8], new byte[64]).Status);
         Assert.Equal(ChipProofStatus.NotVerifiable, ActiveAuthentication.Verify(ec, "1.2.3", new byte[8], new byte[64]).Status);
         Assert.Equal(ChipProofStatus.NotVerifiable, ActiveAuthentication.Verify(SimulatedDocument.GenerateDh().Public, null, new byte[8], new byte[64]).Status);
+    }
+
+    [Fact]
+    public void DocumentSignerWithDeeplyNestedEcdsaSignatureIsNotAuthentic()
+    {
+        // An ECDSA signature is a DER SEQUENCE{r,s} that Bouncy Castle decodes inside VerifySignature; a deeply
+        // nested one would overflow the stack (uncatchable). Sign EF.SOD with ECDSA, then replace only the
+        // SignerInfo signature with deep nesting, leaving the content and signed attributes intact so the check
+        // reaches the signature. The guard must make this NotVerifiable, not crash the process.
+        Issuer ecCsca = Csca("C=UT, O=Utopia, CN=CSCA Utopia EC", Ec(), "SHA256WITHECDSA");
+        AsymmetricCipherKeyPair ecSignerKey = Ec();
+        X509Certificate ecSigner = DocumentSigner(ecCsca, ecSignerKey.Public, "SHA256WITHECDSA");
+        var document = new SimulatedDocument
+        {
+            DocumentSignerKey = ecSignerKey.Private,
+            DocumentSignerCertificate = ecSigner,
+            DocumentSignerAlgorithm = "SHA256withECDSA",
+        };
+        (_, Dictionary<int, byte[]> dataGroups) = Files(document);
+        byte[] tampered = ReplaceSignerInfoSignature(document.Files[PassportService.EF_SOD], DeepNesting(5000));
+        var sod = new SODFile(new MemoryStream(tampered));
+
+        PassiveAuthenticationResult result = PassiveAuthentication.Verify(sod, dataGroups, new CscaTrustStore([ecCsca.Certificate]));
+
+        Assert.Equal(SodSignatureStatus.NotVerifiable, result.Signature);
+        Assert.False(result.IsAuthentic);
+    }
+
+    /// <summary>A run of indefinite-length nested SEQUENCEs (<c>30 80</c> per level).</summary>
+    private static byte[] DeepNesting(int depth)
+    {
+        byte[] bytes = new byte[depth * 2];
+        for (int i = 0; i < depth; i++)
+        {
+            bytes[2 * i] = 0x30;
+            bytes[2 * i + 1] = 0x80;
+        }
+        return bytes;
+    }
+
+    /// <summary>Rebuilds a CMS SignedData, replacing only the single SignerInfo's signature (encryptedDigest).</summary>
+    private static byte[] ReplaceSignerInfoSignature(byte[] sod, byte[] signature)
+    {
+        // EF.SOD is [APPLICATION 23] (0x77) wrapping a ContentInfo SEQUENCE { contentType OID, [0] EXPLICIT
+        // content }; the SignedData is inside the [0] tag.
+        var sodWrapper = (Asn1TaggedObject)Asn1Object.FromByteArray(sod);
+        var contentInfo = (Asn1Sequence)sodWrapper.GetExplicitBaseObject().ToAsn1Object();
+        var contentType = (DerObjectIdentifier)contentInfo[0];
+        var signedData = Org.BouncyCastle.Asn1.Cms.SignedData.GetInstance(SignedDataUtil.GetObjectFromTaggedObject(contentInfo[1]));
+        var signerInfo = Org.BouncyCastle.Asn1.Cms.SignerInfo.GetInstance(signedData.SignerInfos[0]);
+        var tamperedSignerInfo = new Org.BouncyCastle.Asn1.Cms.SignerInfo(
+            signerInfo.SignerID,
+            signerInfo.DigestAlgorithm,
+            signerInfo.AuthenticatedAttributes,
+            signerInfo.DigestEncryptionAlgorithm,
+            new DerOctetString(signature),
+            signerInfo.UnauthenticatedAttributes);
+        var tamperedSignedData = new Org.BouncyCastle.Asn1.Cms.SignedData(
+            signedData.DigestAlgorithms,
+            signedData.EncapContentInfo,
+            signedData.Certificates,
+            signedData.CRLs,
+            new DerSet(new Asn1EncodableVector { tamperedSignerInfo }));
+        var newContentInfo = new DerSequence(contentType, new DerTaggedObject(0, tamperedSignedData));
+        return new DerTaggedObject(true, Asn1Tags.Application, 23, newContentInfo).GetEncoded();
     }
 }

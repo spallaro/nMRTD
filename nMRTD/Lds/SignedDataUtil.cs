@@ -417,34 +417,27 @@ public static class SignedDataUtil
     /// <summary>Decodes an ASN1 encoded BC certificate structure to a BC X509Certificate object.</summary>
     public static X509Certificate DecodeCertificate(X509CertificateStructure certAsAsn1Object)
     {
-        byte[] certSpec = certAsAsn1Object.GetDerEncoded();
-        var parser = new X509CertificateParser();
-        X509Certificate certificate = parser.ReadCertificate(certSpec);
-
-        // The certificate structure is already depth-bounded by the caller, but the content of its public key
-        // bit string and of each extension value is ASN.1 that Bouncy Castle re-parses lazily during
-        // verification (GetPublicKey, reading an extension); bound its nesting depth now, before that
-        // recursion can overflow the stack. Reading these raw octets does not itself parse their content.
+        // The content of the certificate's public key bit string, of each extension value and of a DSA/ECDSA
+        // signature is ASN.1 that Bouncy Castle parses recursively: some of it eagerly when the certificate is
+        // built (it reads BasicConstraints and KeyUsage in the constructor), the rest lazily during verification
+        // (GetPublicKey, reading another extension, checking the signature). Bound its nesting depth here, reading
+        // the raw octets from the structure (which does not parse their content) BEFORE building the certificate,
+        // so a deeply nested one cannot overflow the stack. The signature check is harmless for RSA, whose bytes
+        // are not nested ASN.1 the scan would reject.
         Io.Asn1Depth.EnsureDepth(certAsAsn1Object.SubjectPublicKeyInfo.PublicKey.GetOctets());
-        // A DSA/ECDSA signature on the certificate is an ASN.1 SEQUENCE{r,s} that Bouncy Castle decodes when the
-        // certificate is verified against its issuer; a deeply nested one would overflow the stack. Harmless for RSA.
         Io.Asn1Depth.EnsureDepth(certAsAsn1Object.Signature.GetOctets());
-        foreach (var oids in new[] { certificate.GetCriticalExtensionOids(), certificate.GetNonCriticalExtensionOids() })
+        X509Extensions? extensions = certAsAsn1Object.TbsCertificate.Extensions;
+        if (extensions != null)
         {
-            if (oids == null)
+            foreach (DerObjectIdentifier oid in extensions.ExtensionOids)
             {
-                continue;
-            }
-            foreach (string oid in oids)
-            {
-                if (certificate.GetExtensionValue(new DerObjectIdentifier(oid)) is { } value)
-                {
-                    Io.Asn1Depth.EnsureDepth(value.GetOctets());
-                }
+                Io.Asn1Depth.EnsureDepth(extensions.GetExtension(oid).Value.GetOctets());
             }
         }
 
-        return certificate;
+        byte[] certSpec = certAsAsn1Object.GetDerEncoded();
+        var parser = new X509CertificateParser();
+        return parser.ReadCertificate(certSpec);
     }
 
     /// <summary>Creates a signed data structure, for inclusion in a security object.</summary>
