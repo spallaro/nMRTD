@@ -3,7 +3,7 @@
 nMRTD has its own version numbers, independent of JMRTD's; each release says which JMRTD and SCUBA
 code it is based on.
 
-## Unreleased
+## 0.13.0 (2026-12-24)
 
 Based on JMRTD 0.8.12-SNAPSHOT (`5222fa15`) and SCUBA 0.1.2, as 0.12.0.
 
@@ -15,7 +15,9 @@ Based on JMRTD 0.8.12-SNAPSHOT (`5222fa15`) and SCUBA 0.1.2, as 0.12.0.
 
 ### Fixed
 
-- **Security: a chip could end the application with deeply nested ASN.1.** The decoder is recursive, and in .NET
+- **Security: a chip could end the application with deeply nested ASN.1**
+  ([GHSA-h523-2rjf-26rh](https://github.com/spallaro/nMRTD/security/advisories/GHSA-h523-2rjf-26rh)).
+  The decoder is recursive, and in .NET
   the exhaustion of the stack cannot be caught. This includes EF.CardAccess, which is read before PACE, so
   without knowing the access key. The nesting depth is now checked before decoding: in the files of the chip,
   and in the public key, the extension values and the DSA or ECDSA signature inside a certificate or a security
