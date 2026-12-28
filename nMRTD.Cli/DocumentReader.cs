@@ -240,9 +240,14 @@ public sealed class DocumentReader
         {
             cardAccessBytes = ReadFileBytes(passportService, PassportService.EF_CARD_ACCESS);
         }
-        catch (CardServiceException)
+        catch (CardServiceException e) when (IsErrorStatusWord(e))
         {
             return false;
+        }
+        catch (CardServiceException e)
+        {
+            // No usable answer, for example because another program reset the card: whether it offers PACE is not known.
+            throw new ReadFailure(ExitCodes.CommunicationError, $"EF.CardAccess could not be read: {Describe(e)}", e);
         }
 
         CardAccessFile cardAccessFile;
@@ -408,7 +413,7 @@ public sealed class DocumentReader
         {
             0 => $"PACE failed: the document refused MSE:Set AT{status} (it may not accept this kind of access key, for instance a CAN, or these PACE parameters): {e.Message}",
             4 => $"PACE failed: the document and the terminal did not authenticate each other{status} (check the access key): {e.Message}",
-            _ => $"PACE failed{status} (check the access key): {e.Message}",
+            _ => $"PACE failed{status} (check the access key): {Describe(e)}",
         };
     }
 

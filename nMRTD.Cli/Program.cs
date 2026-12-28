@@ -328,7 +328,7 @@ static void WriteLogEvent(LogEvent logEvent)
         if (logEvent.Category == "APDU" && logEvent.Message.StartsWith("--> ", StringComparison.Ordinal))
         {
             Console.ForegroundColor = ConsoleColor.DarkCyan;
-            error.WriteLine($"  {time}  → {logEvent.Message[4..]}"); // '→' = "->"
+            error.WriteLine($"  {time}  -> {logEvent.Message[4..]}");
             return;
         }
 
@@ -340,7 +340,7 @@ static void WriteLogEvent(LogEvent logEvent)
                 : ConsoleColor.Red;
             string description = DescribeStatusWord(sw);
             string suffix = description.Length == 0 ? string.Empty : $"  ({description})";
-            error.WriteLine($"  {time}  ← {logEvent.Message[4..]}{suffix}"); // '←' = "<-"
+            error.WriteLine($"  {time}  <- {logEvent.Message[4..]}{suffix}");
             return;
         }
 

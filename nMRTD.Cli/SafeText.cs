@@ -26,6 +26,12 @@ public static class SafeText
     /// the direction of the text.</summary>
     public static string ForLine(string text) => Escape(text, (value, i) => IsUnsafeInLine(value[i]));
 
+    /// <summary>For a line of text in a given encoding: escapes also the characters that become a control character in it.
+    /// The code pages of the Windows console have such replacements: a left arrow (U+2190) becomes an escape.</summary>
+    public static string ForLine(string text, Encoding encoding) =>
+        Escape(text, (value, i) => IsUnsafeInLine(value[i])
+            || (value[i] > '\u007F' && encoding.GetBytes([value[i]]) is [< 0x20 or 0x7F]));
+
     /// <summary>For XML: escapes the characters that XML does not allow, which <see cref="XmlWriter"/> refuses.</summary>
     public static string ForXml(string text) => Escape(text, (value, i) => !IsAllowedInXml(value, i));
 
@@ -67,16 +73,16 @@ public static class SafeText
     }
 }
 
-/// <summary>Writes each text to another writer with <see cref="SafeText.ForLine"/>: for the trace.</summary>
+/// <summary>Writes each text to another writer with <see cref="SafeText.ForLine(string, Encoding)"/>: for the trace.</summary>
 public sealed class SafeTextWriter(TextWriter writer) : TextWriter(CultureInfo.InvariantCulture)
 {
     public override Encoding Encoding => writer.Encoding;
 
     public override void Write(char value) => writer.Write(value);
 
-    public override void Write(string? value) => writer.Write(value == null ? null : SafeText.ForLine(value));
+    public override void Write(string? value) => writer.Write(value == null ? null : SafeText.ForLine(value, Encoding));
 
-    public override void WriteLine(string? value) => writer.WriteLine(value == null ? null : SafeText.ForLine(value));
+    public override void WriteLine(string? value) => writer.WriteLine(value == null ? null : SafeText.ForLine(value, Encoding));
 
     public override void Flush() => writer.Flush();
 }

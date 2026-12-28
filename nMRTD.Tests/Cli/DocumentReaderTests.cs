@@ -432,6 +432,33 @@ public sealed class DocumentReaderTests
         Assert.StartsWith("DG1 could not be read", report.Error);
     }
 
+    /// <summary>A reader whose card has been reset by another program: no command gets an answer.</summary>
+    private sealed class ResetCardService : CardService
+    {
+        public override bool IsOpen => true;
+        public override void Open() { }
+        public override void Close() { }
+        public override byte[] GetAtr() => [0x3B, 0x80, 0x80, 0x01, 0x01];
+        public override ResponseApdu Transmit(CommandApdu commandApdu) => throw new CardServiceException("The smart card has been reset");
+        public override bool IsConnectionLost(Exception exception) => true;
+    }
+
+    /// <summary>It was reported as a document without PACE, or went on with BAC.</summary>
+    [Theory]
+    [InlineData(AccessKeyMode.Can)]
+    [InlineData(AccessKeyMode.Mrz)]
+    public void CardAccessWithoutAnAnswerIsACommunicationError(AccessKeyMode mode)
+    {
+        var service = new PassportService(new ResetCardService(), PassportService.NormalMaxTransceiveLength,
+            PassportService.DefaultMaxBlocksize, isSfiEnabled: true, shouldCheckMac: true);
+        var reader = new DocumentReader(service, TextWriter.Null);
+
+        ReadFailure failure = Assert.Throws<ReadFailure>(() => reader.Read(mode == AccessKeyMode.Can ? Can : Mrz, AccessMode.Auto, false));
+
+        Assert.Equal(ExitCodes.CommunicationError, failure.ExitCode);
+        Assert.Contains("has been reset", failure.Message);
+    }
+
     /// <summary>A data group whose read failed is not reported as not present, in any format: whether the document has
     /// it is not known.</summary>
     [Fact]

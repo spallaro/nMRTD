@@ -31,7 +31,7 @@ code it is based on.
 
 ### Fixed
 
-- **PACE: a nonce shorter than 128 bits is refused.** With an empty one a false chip could complete PACE without knowing
+- **PACE: an empty nonce is refused.** With it a false chip could complete PACE without knowing
   the access key.
 - **Malformed content of a data group, EF.COM or EF.SOD is always an `IOException`** or another exception that the
   documentation names. Some altered biometric data gave a `KeyNotFoundException`, an `IndexOutOfRangeException` or a
@@ -39,6 +39,8 @@ code it is based on.
 - **The signature of an EF.SOD that names its algorithm as `rsaEncryption`** is verified with the digest algorithm of the
   signer info. It was always reported as invalid. An EF.SOD whose signer info has an unknown digest algorithm is now
   `NotVerifiable` (exit code `-48`) instead of invalid (`-41`).
+- **CLI: a card that does not answer while EF.CardAccess is read** ends with exit code `-30`, and is no longer reported
+  as a document without PACE (`-20`) or read with BAC.
 - **CLI: text from the chip cannot change the look of the result.** Control characters, for example in the name of a
   certificate, are written as `\uXXXX` in the text output and in the `--verbose` trace: they could add false lines or
   hide the true ones. In the XML, a character that XML does not allow no longer stops the tool.

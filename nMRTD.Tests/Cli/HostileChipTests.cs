@@ -101,6 +101,40 @@ public sealed class HostileChipTests
         Assert.Equal(inner.Encoding, trace.Encoding);
     }
 
+    /// <summary>Replaces the arrows with control characters, as the code page 850 of a Windows console does.</summary>
+    private sealed class ConsoleEncoding : Encoding
+    {
+        private static byte Map(char c) => c switch { '\u2190' => 0x1B, '\u2192' => 0x1A, > '\u007F' => (byte)'?', _ => (byte)c };
+        public override int GetByteCount(char[] chars, int index, int count) => count;
+        public override int GetBytes(char[] chars, int charIndex, int charCount, byte[] bytes, int byteIndex)
+        {
+            for (int i = 0; i < charCount; i++)
+            {
+                bytes[byteIndex + i] = Map(chars[charIndex + i]);
+            }
+            return charCount;
+        }
+        public override int GetCharCount(byte[] bytes, int index, int count) => count;
+        public override int GetChars(byte[] bytes, int byteIndex, int byteCount, char[] chars, int charIndex) => throw new NotSupportedException();
+        public override int GetMaxByteCount(int charCount) => charCount;
+        public override int GetMaxCharCount(int byteCount) => byteCount;
+    }
+
+    [Fact]
+    public void CharacterThatTheConsoleTurnsIntoAControlCharacterIsEscaped()
+    {
+        using var output = new MemoryStream();
+        using (var console = new StreamWriter(output, new ConsoleEncoding()))
+        using (var trace = new SafeTextWriter(console))
+        {
+            trace.Write("a\u2190[2J\u2192\u00E9");
+            trace.Flush();
+        }
+
+        Assert.Equal("a\\u2190[2J\\u2192?", Encoding.ASCII.GetString(output.ToArray()));
+        Assert.Equal("\u2190", SafeText.ForLine("\u2190", Encoding.UTF8));
+    }
+
     /// <summary>In a weak group one attempt would be enough to find the access key. The tool does not go on with BAC.</summary>
     [Theory]
     [InlineData(true)]
@@ -138,7 +172,7 @@ public sealed class HostileChipTests
 
     /// <summary>With an empty nonce the mapped generator does not depend on the password.</summary>
     [Theory]
-    [InlineData(SecurityInfo.ID_PACE_DH_GM_3DES_CBC_CBC, 2)]
+    [InlineData(SecurityInfo.ID_PACE_DH_GM_3DES_CBC_CBC, 0)]
     [InlineData(SecurityInfo.ID_PACE_ECDH_GM_AES_CBC_CMAC_128, 13)]
     public void EmptyPaceNonceIsRefused(string oid, int parameterId)
     {
@@ -151,6 +185,18 @@ public sealed class HostileChipTests
 
         Assert.Equal(0, chip.Session);
         Assert.Equal(ExitCodes.PaceFailed, report.ExitCode());
+        Assert.Contains("PACE nonce of 0 bytes", report.Error);
+    }
+
+    [Fact]
+    public void PaceNonceOfOneBlockIsAccepted()
+    {
+        var document = new SimulatedDocument();
+        document.Pace.Add(new SimulatedChip.PaceSupport(SecurityInfo.ID_PACE_DH_GM_3DES_CBC_CBC, 0));
+        SimulatedChip chip = document.Build();
+        chip.Fault = SimulatedChip.ChipFault.PaceOneBlockNonce;
+
+        Assert.Equal("PACE", DocumentReaderTests.Run(chip, Can).Report.AccessProtocol);
     }
 
     /// <summary>Many EF.SOD name the signature algorithm as rsaEncryption alone: the digest is that of the signer info.</summary>
