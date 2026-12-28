@@ -503,11 +503,13 @@ public sealed class DocumentReaderTests
     }
 
     /// <summary>A signature algorithm that is not known: the signature cannot be checked, which is not a pass.</summary>
-    [Fact]
-    public void UnknownSignatureAlgorithmIsNotAPass()
+    [Theory]
+    [InlineData("1.2.3.4.6")]
+    [InlineData("1.2.840.113549.1.1.1", "1.2.3.4.5")] // rsaEncryption, with an unknown digest in the signer info
+    public void UnknownSignatureAlgorithmIsNotAPass(string signatureOid, string? signerDigestOid = null)
     {
         SimulatedChip chip = new SimulatedDocument().Build();
-        chip.ApplicationFiles[PassportService.EF_SOD] = SignedSod(chip, NistObjectIdentifiers.IdSha256.Id, signatureOid: "1.2.3.4.6");
+        chip.ApplicationFiles[PassportService.EF_SOD] = SignedSod(chip, NistObjectIdentifiers.IdSha256.Id, signatureOid: signatureOid, signerDigestOid: signerDigestOid);
 
         ReadReport report = Run(chip, Mrz).Report;
 
@@ -555,7 +557,7 @@ public sealed class DocumentReaderTests
     /// <summary>An EF.SOD over the chip's data groups, with the digest algorithm given by its OID (unknown ones
     /// included, which <see cref="SODFile"/> cannot write) and SHA-256 hashes, signed with the test Document
     /// Signer; optionally with a wrong signature, or with another signature algorithm OID in the signer info.</summary>
-    private static byte[] SignedSod(SimulatedChip chip, string digestOid, bool corruptSignature = false, string? signatureOid = null)
+    private static byte[] SignedSod(SimulatedChip chip, string digestOid, bool corruptSignature = false, string? signatureOid = null, string? signerDigestOid = null)
     {
         const string ldsSecurityObjectOid = "2.23.136.1.1.1";
         DataGroupHash[] hashes = Enumerable.Range(1, 16)
@@ -575,7 +577,7 @@ public sealed class DocumentReaderTests
         if (signatureOid != null)
         {
             SignerInfo signer = SignerInfo.GetInstance(signedData.SignerInfos[0]);
-            signer = new SignerInfo(signer.SignerID, signer.DigestAlgorithm, signer.AuthenticatedAttributes,
+            signer = new SignerInfo(signer.SignerID, signerDigestOid == null ? signer.DigestAlgorithm : new AlgorithmIdentifier(new DerObjectIdentifier(signerDigestOid)), signer.AuthenticatedAttributes,
                 new AlgorithmIdentifier(new DerObjectIdentifier(signatureOid)), signer.EncryptedDigest, signer.UnauthenticatedAttributes);
             signedData = new SignedData(signedData.DigestAlgorithms, signedData.EncapContentInfo, signedData.Certificates, signedData.CRLs, new DerSet(signer));
         }

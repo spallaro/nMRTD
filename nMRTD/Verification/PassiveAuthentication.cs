@@ -144,6 +144,12 @@ public static class PassiveAuthentication
             signedContent = signedObject.Content();
             signature = signedObject.Signature();
         }
+        catch (IOException e) when (e.InnerException is SecurityUtilityException)
+        {
+            // The message digest cannot be computed: the digest algorithm of the signer info is not supported.
+            result.SetSignature(SodSignatureStatus.NotVerifiable, e.InnerException.Message);
+            return;
+        }
         catch (IOException e)
         {
             // The content is not the one that was signed.
