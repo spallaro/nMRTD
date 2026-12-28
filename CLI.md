@@ -124,7 +124,7 @@ with the access key given (CAN or MRZ):
 - explicit domain parameters are taken from the matching `PACEDomainParameterInfo` (a proprietary
   parameter id, 32 and up, or no parameter id). They are accepted only if they are those of a published group (a named
   curve of at least 192 bits, or a Diffie-Hellman group of RFC 5114, RFC 3526 or RFC 7919), because EF.CardAccess is
-  not signed and in a weak group a false chip could find the access key. If they are not accepted, the tool ends with
+  not signed and in a weak group a false chip could find the access key. If no `PACEInfo` can be used for this reason, the tool ends with
   exit code `-21` instead of using BAC: `--bac` reads the document without PACE.
 
 A document that offers PACE with **Chip Authentication Mapping** (PACE-CAM) must offer another mapping too;

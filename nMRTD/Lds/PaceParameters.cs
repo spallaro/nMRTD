@@ -96,35 +96,36 @@ public static class PaceParameters
         {
             throw new ArgumentException($"Unusable PACEDomainParameterInfo for {protocol}: {e.Message}", nameof(securityInfos), e);
         }
-        if (!IsPublishedGroup(parameters))
-        {
-            throw new ArgumentException($"The explicit domain parameters for {protocol} are not those of a published group", nameof(securityInfos));
-        }
-        return parameters;
+        return PublishedGroup(parameters)
+            ?? throw new ArgumentException($"The explicit domain parameters for {protocol} are not those of a published group", nameof(securityInfos));
     }
 
-    private static bool IsPublishedGroup(object parameters) => parameters switch
+    /// <summary>The published group with these parameters, or <c>null</c>. A curve is the published one, with its cofactor,
+    /// which the explicit parameters can leave out.</summary>
+    private static object? PublishedGroup(object parameters) => parameters switch
     {
-        ECDomainParameters curve => curve.N.BitLength >= MinCurveOrderBits && ECNamedCurveTable.Names
+        ECDomainParameters curve when curve.N.BitLength >= MinCurveOrderBits => ECNamedCurveTable.Names
             .Select(ECNamedCurveTable.GetByName)
-            .Any(known => known != null && IsSame(curve, known)),
-        DHParameters group => PublishedDhGroups().Any(known => IsSame(group, known)),
-        _ => false,
+            .Where(known => known != null && IsSame(curve, known))
+            .Select(known => new ECDomainParameters(known))
+            .FirstOrDefault(),
+        DHParameters group when PublishedDhGroups().Any(known => IsSame(group, known)) => group,
+        _ => null,
     };
 
     private static bool IsSame(ECDomainParameters curve, X9ECParameters known) =>
         ECAlgorithms.IsFpCurve(known.Curve) && ECAlgorithms.IsFpCurve(curve.Curve)
         && curve.N.Equals(known.N)
-        && Equals(curve.H, known.H)
+        && (curve.H == null || curve.H.Equals(known.H))
         && curve.Curve.Field.Characteristic.Equals(known.Curve.Field.Characteristic)
         && curve.Curve.A.ToBigInteger().Equals(known.Curve.A.ToBigInteger())
         && curve.Curve.B.ToBigInteger().Equals(known.Curve.B.ToBigInteger())
         && curve.G.GetEncoded(false).AsSpan().SequenceEqual(known.G.GetEncoded(false));
 
-    /// <summary>The subgroup order, when given, must be the true one: the private keys depend on it.</summary>
+    /// <summary>The subgroup order must be there and be the true one: the check of the chip's public key depends on it.</summary>
     private static bool IsSame(DHParameters group, DHParameters known) =>
         group.P.Equals(known.P) && group.G.Equals(known.G)
-        && (group.Q == null || group.Q.Equals(known.Q ?? known.P.ShiftRight(1))); // without q: p = 2q + 1
+        && (known.Q ?? known.P.ShiftRight(1)).Equals(group.Q); // without q: p = 2q + 1
 
     private static IEnumerable<DHParameters> PublishedDhGroups() =>
     [

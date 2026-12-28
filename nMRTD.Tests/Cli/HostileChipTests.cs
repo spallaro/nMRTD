@@ -120,6 +120,22 @@ public sealed class HostileChipTests
         Assert.Equal("BAC", DocumentReaderTests.Run(document.Build(), Mrz, AccessMode.Bac).Report.AccessProtocol);
     }
 
+    [Fact]
+    public void AnotherPaceInfoIsUsedInsteadOfTheOneWithWeakParameters()
+    {
+        var curve = SecNamedCurves.GetByName("secp112r1");
+        var document = new SimulatedDocument();
+        document.Pace.Add(new SimulatedChip.PaceSupport(SecurityInfo.ID_PACE_ECDH_GM_AES_CBC_CMAC_128, 33,
+            new ECDomainParameters(curve.Curve, curve.G, curve.N, curve.H)));
+        document.Pace.Add(new SimulatedChip.PaceSupport(SecurityInfo.ID_PACE_ECDH_GM_AES_CBC_CMAC_256, 13));
+
+        (ReadReport report, _) = DocumentReaderTests.Run(document.Build(), Can);
+
+        Assert.Equal("PACE", report.AccessProtocol);
+        Assert.Equal(13, report.PaceParameterId);
+        Assert.False(report.ExplicitPaceParameters);
+    }
+
     /// <summary>With an empty nonce the mapped generator does not depend on the password.</summary>
     [Theory]
     [InlineData(SecurityInfo.ID_PACE_DH_GM_3DES_CBC_CBC, 2)]

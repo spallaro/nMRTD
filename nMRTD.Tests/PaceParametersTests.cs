@@ -106,6 +106,31 @@ public class PaceParametersTests
         Assert.Throws<ArgumentException>(() => Resolve(new DHParameters(Rfc3526.P, Rfc3526.G, BigInteger.ValueOf(11))));
     }
 
+    /// <summary>The cofactor is optional in explicit parameters: the published one is used.</summary>
+    [Fact]
+    public void CurveWithoutACofactorIsAccepted()
+    {
+        ECDomainParameters curve = Util.GetECDomainParameters("secp256r1");
+        var encoded = new X9ECParameters(curve.Curve, new X9ECPoint(curve.G, false), curve.N).ToAsn1Object();
+        var info = new PACEDomainParameterInfo(SecurityInfo.ID_PACE_ECDH_GM,
+            new AlgorithmIdentifier(new DerObjectIdentifier(PACEDomainParameterInfo.ID_EC_PUBLIC_KEY), encoded), BigInteger.ValueOf(32));
+
+        var parameters = Assert.IsType<ECDomainParameters>(PaceParameters.Resolve(Pace(SecurityInfo.ID_PACE_ECDH_GM_AES_CBC_CMAC_128, 32), [info]));
+
+        Assert.Equal(BigInteger.One, parameters.H);
+        Assert.Equal(curve.N, parameters.N);
+    }
+
+    [Fact]
+    public void DhGroupWithoutTheSubgroupOrderIsRejected()
+    {
+        var info = new PACEDomainParameterInfo(SecurityInfo.ID_PACE_DH_GM,
+            new AlgorithmIdentifier(new DerObjectIdentifier(PACEDomainParameterInfo.ID_DH_PUBLIC_NUMBER),
+                new DerSequence(new DerInteger(DhWithQ.P), new DerInteger(DhWithQ.G))), BigInteger.ValueOf(40));
+
+        Assert.Throws<ArgumentException>(() => PaceParameters.Resolve(Pace(SecurityInfo.ID_PACE_DH_GM_AES_CBC_CMAC_128, 40), [info]));
+    }
+
     [Fact]
     public void CurveThatIsWeakOrNotPublishedIsRejected()
     {

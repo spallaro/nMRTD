@@ -37,7 +37,8 @@ code it is based on.
   documentation names. Some altered biometric data gave a `KeyNotFoundException`, an `IndexOutOfRangeException` or a
   `NullReferenceException`.
 - **The signature of an EF.SOD that names its algorithm as `rsaEncryption`** is verified with the digest algorithm of the
-  signer info. It was always reported as invalid.
+  signer info. It was always reported as invalid. An EF.SOD whose signer info has an unknown digest algorithm is now
+  `NotVerifiable` (exit code `-48`) instead of invalid (`-41`).
 - **CLI: text from the chip cannot change the look of the result.** Control characters, for example in the name of a
   certificate, are written as `\uXXXX` in the text output and in the `--verbose` trace: they could add false lines or
   hide the true ones. In the XML, a character that XML does not allow no longer stops the tool.

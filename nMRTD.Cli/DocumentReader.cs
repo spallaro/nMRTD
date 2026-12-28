@@ -257,11 +257,32 @@ public sealed class DocumentReader
             return false;
         }
         // A chip with Chip Authentication Mapping must also offer another mapping (Doc 9303-11, 4.4), in any order. Only
-        // the first proves that the chip is the original one.
-        List<PACEInfo> paceInfos = cardAccessFile.GetSecurityInfos().OfType<PACEInfo>().ToList();
-        PACEInfo? paceInfo = paceInfos.FirstOrDefault(info => PACEInfo.ToMappingType(info.GetObjectIdentifier()) == PACEInfo.MappingType.CAM)
-            ?? paceInfos.FirstOrDefault();
-        if (paceInfo == null)
+        // the first proves that the chip is the original one. The others are for parameters that cannot be used.
+        PACEInfo? paceInfo = null;
+        object? staticParameters = null;
+        ArgumentException? refused = null;
+        foreach (PACEInfo candidate in cardAccessFile.GetSecurityInfos().OfType<PACEInfo>()
+            .OrderByDescending(info => PACEInfo.ToMappingType(info.GetObjectIdentifier()) == PACEInfo.MappingType.CAM))
+        {
+            try
+            {
+                staticParameters = PaceParameters.Resolve(candidate, cardAccessFile.GetSecurityInfos());
+                paceInfo = candidate;
+                break;
+            }
+            catch (ArgumentException e)
+            {
+                _out.WriteLine($"PACE is advertised but its domain parameters cannot be used ({e.Message}).");
+                refused = HasExplicitParameters(candidate) ? e : refused;
+            }
+        }
+        if (refused != null && paceInfo == null)
+        {
+            // Not a reason to use BAC by itself: a copied chip can write parameters of its choice.
+            throw new ReadFailure(ExitCodes.PaceFailed,
+                $"The document offers PACE with explicit domain parameters that cannot be used ({refused.Message}). Use --bac with the MRZ access key to read it without PACE.", refused);
+        }
+        if (paceInfo == null || staticParameters == null)
         {
             return false;
         }
@@ -269,25 +290,7 @@ public sealed class DocumentReader
         // Standardized domain parameters (parameter id 0-31) or explicit ones from a PACEDomainParameterInfo
         // in EF.CardAccess (parameter id 32 and up, or no parameter id).
         Org.BouncyCastle.Math.BigInteger? parameterId = paceInfo.GetParameterId();
-        bool isExplicit = parameterId == null || parameterId.IntValue > PaceParameters.MaxStandardizedParameterId;
-        object staticParameters;
-        try
-        {
-            staticParameters = PaceParameters.Resolve(paceInfo, cardAccessFile.GetSecurityInfos());
-        }
-        catch (ArgumentException e) when (isExplicit)
-        {
-            // Not a reason to use BAC by itself: a copied chip can write parameters of its choice.
-            throw new ReadFailure(ExitCodes.PaceFailed,
-                $"The document offers PACE with explicit domain parameters that cannot be used ({e.Message}). Use --bac with the MRZ access key to read it without PACE.", e);
-        }
-        catch (ArgumentException e)
-        {
-            _out.WriteLine($"PACE is advertised but its domain parameters cannot be resolved ({e.Message}).");
-            return false;
-        }
-
-        if (isExplicit)
+        if (HasExplicitParameters(paceInfo))
         {
             report.ExplicitPaceParameters = true;
             _out.WriteLine("Using explicit PACE domain parameters from EF.CardAccess.");
@@ -322,6 +325,9 @@ public sealed class DocumentReader
         _out.WriteLine("PACE completed; secure messaging established.");
         return true;
     }
+
+    private static bool HasExplicitParameters(PACEInfo info) =>
+        info.GetParameterId() is not { } id || id.IntValue > PaceParameters.MaxStandardizedParameterId;
 
     /// <summary>The proof that the chip is the original one in PACE with Chip Authentication Mapping
     /// (<see cref="Verification.PaceChipAuthentication"/>). EF.CardSecurity is in the master file: this comes before the
