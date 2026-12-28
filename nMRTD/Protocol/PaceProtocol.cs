@@ -122,9 +122,6 @@ public class PaceProtocol
 
     private const string LogCategory = "PACE";
 
-    /// <summary>The shortest nonce of PACE, in bytes: 128 bits, with 3DES and AES-128 (ICAO Doc 9303-11, 4.4.3.3).</summary>
-    private const int MinNonceLength = 16;
-
     private readonly IApduLevelPaceCapable _service;
     private SecureMessagingWrapper? _wrapper;
     private readonly int _maxTransceiveLengthForProtocol;
@@ -416,11 +413,13 @@ public class PaceProtocol
             staticPaceCipher.Init(forEncryption: false, new ParametersWithIV(new KeyParameter(staticPaceKey.GetKey()), new byte[GetBlockSize(cipherAlg)]));
 
             byte[] piccNonce = staticPaceCipher.DoFinal(step1EncryptedNonce);
-            if (piccNonce.Length < MinNonceLength)
+            _log.Debug(LogCategory, $"PICC nonce of {piccNonce.Length} bytes.");
+            if (piccNonce.Length < GetBlockSize(cipherAlg))
             {
                 // An empty nonce maps the generator to a point that the chip knows without the password: a false chip
-                // would complete PACE with any access key. Not checked in JMRTD.
-                throw new ArgumentException($"PACE nonce of {piccNonce.Length} bytes, expected at least {MinNonceLength}");
+                // would complete PACE with any access key. One encrypted block is enough to need the password: a nonce
+                // shorter than the 128 bits of ICAO Doc 9303-11 (one block of 3DES) is accepted. Not checked in JMRTD.
+                throw new ArgumentException($"PACE nonce of {piccNonce.Length} bytes, expected at least one block of {GetBlockSize(cipherAlg)}");
             }
             return piccNonce;
         }

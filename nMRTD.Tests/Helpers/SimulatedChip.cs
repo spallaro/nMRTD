@@ -123,6 +123,9 @@ internal sealed class SimulatedChip : CardService
 
         /// <summary>PACE: the encrypted nonce is empty, so that the password does not matter.</summary>
         PaceEmptyNonce,
+
+        /// <summary>PACE: the nonce is a single cipher block, 64 bits with 3DES.</summary>
+        PaceOneBlockNonce,
     }
 
     // ---- Observations ----
@@ -579,7 +582,12 @@ internal sealed class SimulatedChip : CardService
         {
             case 1:
                 // Doc 9303-11, 4.4.3.3.2: the nonce s has l = 128 bits for 3DES and AES-128, 256 for AES-192 and AES-256.
-                pace.Nonce = Fault == ChipFault.PaceEmptyNonce ? [] : RandomBytes(pace.PasswordKey.Length <= 16 ? 16 : 32);
+                pace.Nonce = Fault switch
+                {
+                    ChipFault.PaceEmptyNonce => [],
+                    ChipFault.PaceOneBlockNonce => RandomBytes(BlockSize(pace.Aes)),
+                    _ => RandomBytes(pace.PasswordKey.Length <= 16 ? 16 : 32),
+                };
                 return Ok(Tlv.Encode(0x7C, Tlv.Encode(0x80, Cbc(true, pace.Aes, pace.PasswordKey, new byte[BlockSize(pace.Aes)], pace.Nonce))));
             case 2:
                 byte[] mapping = PaceMap(pace, Tlv.Find(data, 0x81)!);
