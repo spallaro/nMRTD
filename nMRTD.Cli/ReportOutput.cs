@@ -87,6 +87,10 @@ public static class ReportOutput
             {
                 node["length"] = dataGroup.Length;
                 node["hash"] = dataGroup.Hash;
+                if (dataGroup.Hash == "not-in-sod")
+                {
+                    node["warning"] = "not signed: anyone can have written this data group";
+                }
                 if (options.IncludeInformation)
                 {
                     if (dataGroup.Information != null)

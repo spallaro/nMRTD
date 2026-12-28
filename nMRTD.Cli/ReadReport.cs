@@ -65,13 +65,14 @@ public sealed class ReadReport
     /// The security checks the document failed, with their exit codes, in the order of
     /// <see cref="ExitCodes"/>; empty when none failed. Counted: a data group whose hash differs from EF.SOD, an
     /// invalid EF.SOD signature, a Document Signer certificate not issued by a trusted CSCA (only when trusted
-    /// CSCAs were given), a trusted CSCA of another country than the issuing state, a failed Chip Authentication, an Active Authentication signature that does not verify,
+    /// CSCAs were given), a trusted CSCA of another country than the issuing state, a failed Chip Authentication, an
+    /// Active Authentication signature that does not verify,
     /// a Chip or Active Authentication that succeeded with a key not covered by a valid EF.SOD signature
-    /// (unless Passive Authentication was skipped), and a Passive Authentication that could not be completed (a hash
+    /// (unless Passive Authentication was skipped), a data group that EF.SOD lists and the chip did not give, a data
+    /// group that EF.SOD does not list, a Chip or Active Authentication that could not be completed or verified when no
+    /// other one proved the chip genuine, and a Passive Authentication that could not be completed (a hash
     /// or the signature that cannot be checked, or a Document Signer certificate that cannot be checked against the
-    /// trusted CSCAs). Not counted, because they say nothing against the document:
-    /// a protocol the document does not offer, an unverifiable Active Authentication, an Active Authentication
-    /// that could not be completed, and a data group that EF.SOD has no hash for.
+    /// trusted CSCAs). Not counted, because it says nothing against the document: a protocol the document does not offer.
     /// </summary>
     public List<FailedCheck> FailedChecks()
     {
@@ -113,6 +114,15 @@ public sealed class ReadReport
                     failed.Add(new(ExitCodes.KeyNotAuthenticated, $"{name} Authentication used a key not covered by a valid EF.SOD signature"));
                 }
             }
+            AddChipNotVerified(failed);
+        }
+        if (PassiveAuthentication.Missing != null)
+        {
+            failed.Add(new(ExitCodes.DataGroupMissing, $"EF.SOD lists {PassiveAuthentication.Missing}, but the chip did not give it"));
+        }
+        foreach (DataGroupResult dataGroup in DataGroups.Where(d => d.Hash == "not-in-sod"))
+        {
+            failed.Add(new(ExitCodes.DataGroupNotSigned, $"DG{dataGroup.Number} is not signed: EF.SOD does not list it"));
         }
         if (DataGroups.Any(d => d.Hash == "not-verifiable") || PassiveAuthentication.Signature == "error"
             || PassiveAuthentication.Csca == "error")
@@ -122,6 +132,25 @@ public sealed class ReadReport
         AddPaceChipAuthentication(failed);
         // The exit code is the one of the first: in the order of the documentation, whichever file it is about.
         return failed.OrderBy(check => Array.IndexOf(ExitCodes.CheckOrder, check.Code)).ToList();
+    }
+
+    /// <summary>The protocols that the document offers and that gave no answer about the chip, unless another one proved
+    /// that it is genuine: a copy can refuse to answer, or answer something that cannot be verified.</summary>
+    private void AddChipNotVerified(List<FailedCheck> failed)
+    {
+        if (PaceChipAuthentication.KeyAuthenticated
+            || ChipAuthentication is { Status: "succeeded", KeyAuthenticated: true }
+            || ActiveAuthentication is { Status: "succeeded", KeyAuthenticated: true })
+        {
+            return;
+        }
+        foreach ((string name, ProtocolResult result) in new[] { ("Chip", ChipAuthentication), ("Active", ActiveAuthentication) })
+        {
+            if (result.Status is "error" or "unverifiable")
+            {
+                failed.Add(new(ExitCodes.ChipNotVerified, $"{name} Authentication could not be completed or verified: the chip may be a copy"));
+            }
+        }
     }
 
     /// <summary>The failed checks of PACE with Chip Authentication Mapping, with the codes of the same checks on EF.SOD

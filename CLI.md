@@ -159,9 +159,10 @@ and the data group is reported as `read failed`.
 The tool reads EF.SOD and checks:
 
 1. **Data group hashes:** the hash of every data group read is compared with the hash signed in
-   EF.SOD (`match` or `mismatch`). A data group without a hash in EF.SOD (`not-in-sod`) is not a
-   failure: some documents have data groups that EF.SOD does not cover. If the digest algorithm of
-   EF.SOD is unknown or not supported, the hashes are `not-verifiable` (exit code `-48`).
+   EF.SOD (`match` or `mismatch`). A data group without a hash in EF.SOD (`not-in-sod`) is not signed:
+   anyone can have written it, so it has a `warning` and gives exit code `-51`. A data group that EF.SOD lists
+   and the chip does not give gives exit code `-49`, except DG3 and DG4, which need Terminal
+   Authentication. If the digest algorithm of EF.SOD is unknown or not supported, the hashes are `not-verifiable` (exit code `-48`).
 2. **Signed content:** the content of EF.SOD must match the message digest in its signed attributes.
 3. **Signature:** the EF.SOD signature is verified with the Document Signer certificate stored in
    EF.SOD. RSA (PKCS #1 v1.5), RSASSA-PSS (hash, mask generation hash and salt length taken from the
@@ -262,6 +263,9 @@ The result lists every failed security check with its code (`failedChecks`):
 | `-43` | A failed Chip Authentication, also the one of PACE-CAM. |
 | `-44` | An Active Authentication signature that does not verify. |
 | `-45` | A Chip or Active Authentication that succeeded with a key not covered by a valid EF.SOD signature (EF.CardSecurity for PACE-CAM). |
+| `-49` | A data group that EF.SOD lists and the chip did not give (not DG3 and DG4): a copied chip can hide DG14 or DG15 to avoid Chip or Active Authentication. |
+| `-51` | A data group that EF.SOD does not list, so not signed (one entry per data group). |
+| `-50` | A Chip or Active Authentication that the document offers and that could not be completed or verified, when no other proof (Chip Authentication, Active Authentication or PACE-CAM) succeeded with a signed key: a copied chip can refuse to answer. |
 | `-48` | A Passive Authentication that could not be completed: a hash or the EF.SOD signature that cannot be checked (unknown or unsupported algorithm), or, with `--csca`, a Document Signer certificate that cannot be checked against the trusted CSCAs (`csca` is `error`). |
 
 With PACE-CAM, `-42`, `-46`, `-47` and `-48` are also for the certificate and the signature of
@@ -269,12 +273,15 @@ EF.CardSecurity; the description says which file it is.
 
 **Not failures**, because they say nothing against the document:
 
-- a protocol the document does not offer (no DG14 or no DG15);
-- an Active Authentication that cannot be verified, or that could not be completed;
-- a data group without a hash in EF.SOD;
+- a protocol the document does not offer (no DG14 or no DG15, also in EF.SOD);
+- a Chip or Active Authentication that could not be completed or verified, if another proof succeeded;
 - a Document Signer certificate that is expired, or a CSCA that was not valid when it was issued
   (reported only);
-- with `--skip-passive-authentication`, keys that could not be authenticated.
+- with `--skip-passive-authentication`, keys that could not be authenticated, a Chip or Active Authentication
+  that could not be completed or verified, and what only EF.SOD can say (missing or unsigned data groups).
+
+A document that offers neither Chip nor Active Authentication passes: nothing on it can tell a copy from the
+original. See `chipAuthentication`, `activeAuthentication` and `paceChipAuthentication` in the result.
 
 ## Exit codes
 
@@ -302,9 +309,12 @@ EF.CardSecurity; the description says which file it is.
 | `-43` | Chip Authentication failed. |
 | `-44` | Active Authentication failed. |
 | `-45` | Chip or Active Authentication used a key not covered by a valid EF.SOD signature. |
+| `-49` | The chip did not give a data group that EF.SOD lists. |
+| `-51` | The chip gave a data group that EF.SOD does not list: it is not signed. |
+| `-50` | The document offers Chip or Active Authentication, but none could be completed and verified. |
 | `-48` | Passive Authentication could not be completed: a hash, the EF.SOD signature or the Document Signer certificate cannot be checked. |
 
-From `-1` to `-31` the reading stopped: the result has an `error` with the reason. From `-40` to `-48`
+From `-1` to `-31` the reading stopped: the result has an `error` with the reason. From `-40` to `-51`
 the document was read and a check failed; when several checks fail, the exit code is the first of
 `failedChecks`, in the order of this table, and the result lists all of them.
 
@@ -531,12 +541,13 @@ out:
 | `dataGroups[].number`, `.present` | The data group, and whether the document has it; `null` (left out of the XML) if reading it failed (exit code `-30`) |
 | `dataGroups[].length` | Its length in bytes (present data groups) |
 | `dataGroups[].hash` | `"match"`, `"mismatch"`, `"not-in-sod"`, `"not-verifiable"` (digest algorithm unknown or not supported), or `null` if not checked (present data groups) |
+| `dataGroups[].warning` | Only when `hash` is `"not-in-sod"`: the data group is not signed, anyone can have written it |
 | `dataGroups[].information` | The parsed information (only with `--include-information`, see below) |
 | `dataGroups[].informationError` | Why the data group could not be parsed (only with `--include-information`) |
 | `dataGroups[].raw` | The data group's bytes in Base64 (only with `--include-raw`) |
 | `passiveAuthentication.signature` | `"valid"`, `"invalid"`, `"error"` (for example an unsupported algorithm), `"skipped"` (`--skip-passive-authentication`), `"not-checked"` (reading stopped before) |
 | `passiveAuthentication.signedNotRead` | The data groups with a hash in EF.SOD that were not read (`"DG3 DG4"`), or `"none"`; `null` if not checked. DG3 and DG4 are normal: they need Terminal Authentication |
-| `passiveAuthentication.missing` | Those that the chip should have given (not DG3 and DG4), or `null`. A copied chip can hide DG14 or DG15 to avoid Chip or Active Authentication. It does not change the exit code |
+| `passiveAuthentication.missing` | Those that the chip should have given (not DG3 and DG4), or `null`. A copied chip can hide DG14 or DG15 to avoid Chip or Active Authentication: exit code `-49` |
 | `passiveAuthentication.digestAlgorithm`, `.signatureAlgorithm` | The EF.SOD algorithms |
 | `passiveAuthentication.signer` | The Document Signer certificate's subject |
 | `passiveAuthentication.error` | Why the signature could not be checked |
@@ -705,6 +716,8 @@ without reflection).
 | Exit code `-30` | The card lost the field or the session: remove the card, put it back, and run again. |
 | Exit code `-40` to `-45` | A security check failed: see `failedChecks`. |
 | Exit code `-48` | nMRTD cannot check an algorithm or a certificate of the document: see `digestAlgorithm` (`null` if unknown), `signatureAlgorithm`, `error` and `cscaDetail`. The document is not verified. |
+| Exit code `-49` or `-51` | The files on the chip are not those that EF.SOD lists: see `missing` and the data groups `not-in-sod`. |
+| Exit code `-50` | The chip did not prove that it is the original one: see the `error` of `chipAuthentication` and `activeAuthentication`. A bad contact can be the cause too: read the document again. |
 | Exit code `-3` | The `--csca` files could not be read: run with `--verbose` to see which. |
 | Exit code `-47` | A trusted CSCA signed a document that says to be of another country: see `issuingState` and `cscaSubject`. |
 | Exit code `-46` | The Document Signer certificate is in the CSCA's CRL: see `revocationDetail`. |

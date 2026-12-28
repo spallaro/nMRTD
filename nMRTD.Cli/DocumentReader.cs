@@ -523,7 +523,7 @@ public sealed class DocumentReader
                 DataGroupHashStatus.Match => $"DG{number}: hash matches EF.SOD ({digest}).",
                 DataGroupHashStatus.Mismatch => $"DG{number}: HASH MISMATCH -- this data group does not match what is certified in EF.SOD!",
                 DataGroupHashStatus.NotVerifiable => $"DG{number}: the hash in EF.SOD CANNOT BE CHECKED ({notVerifiable}).",
-                _ => $"DG{number}: no hash present in EF.SOD -- cannot verify.",
+                _ => $"DG{number}: NOT SIGNED -- EF.SOD has no hash for it, so anyone can have written it!",
             });
         }
 
@@ -737,6 +737,14 @@ public sealed class DocumentReader
 
         var dg14 = new DG14File(new MemoryStream(dg14Bytes));
         ChipAuthenticationPublicKeyInfo? publicKeyInfo = Verification.ChipAuthentication.SelectKey(dg14, out ChipAuthenticationInfo? protocolInfo);
+        if (publicKeyInfo == null && dg14.GetSecurityInfos().OfType<ChipAuthenticationInfo>().Any())
+        {
+            // The document offers the protocol: without the key it must not look like one that does not.
+            report.ChipAuthentication.Status = "error";
+            report.ChipAuthentication.Error = "DG14 offers Chip Authentication but has no readable public key";
+            _out.WriteLine($"Chip Authentication could not be attempted: {report.ChipAuthentication.Error}.");
+            return;
+        }
         if (publicKeyInfo == null)
         {
             _out.WriteLine("DG14 has no ChipAuthenticationPublicKeyInfo; Chip Authentication is not available on this document.");
@@ -790,13 +798,19 @@ public sealed class DocumentReader
         _out.WriteLine();
         _out.WriteLine("=== Active Authentication ===");
 
-        DG15File? dg15 = dg15Bytes == null ? null : new DG15File(new MemoryStream(dg15Bytes));
-        AsymmetricKeyParameter? publicKey = dg15?.GetPublicKey();
+        if (dg15Bytes == null)
+        {
+            _out.WriteLine("DG15 not present; Active Authentication is not available on this document.");
+            return;
+        }
+        var dg15 = new DG15File(new MemoryStream(dg15Bytes));
+        AsymmetricKeyParameter? publicKey = dg15.GetPublicKey();
         if (publicKey == null)
         {
-            _out.WriteLine(dg15 == null
-                ? "DG15 not present; Active Authentication is not available on this document."
-                : "The DG15 public key could not be decoded; Active Authentication is not available.");
+            // The document offers the protocol: without the key it must not look like one that does not.
+            report.ActiveAuthentication.Status = "error";
+            report.ActiveAuthentication.Error = "the DG15 public key could not be decoded";
+            _out.WriteLine($"Active Authentication could not be attempted: {report.ActiveAuthentication.Error}.");
             return;
         }
 

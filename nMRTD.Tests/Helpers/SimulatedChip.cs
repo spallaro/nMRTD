@@ -46,7 +46,7 @@ internal sealed class SimulatedChip : CardService
     public bool BacEnabled { get; init; } = true;
     public List<PaceSupport> PaceProtocols { get; } = new();
     public List<CaKey> ChipAuthenticationKeys { get; } = new();
-    public AsymmetricCipherKeyPair? ActiveAuthenticationKey { get; init; }
+    public AsymmetricCipherKeyPair? ActiveAuthenticationKey { get; set; }
 
     /// <summary>With an RSA Active Authentication key: sign with SHA-256 and an explicit ISO/IEC 9796-2 trailer
     /// instead of SHA-1 with the implicit trailer.</summary>

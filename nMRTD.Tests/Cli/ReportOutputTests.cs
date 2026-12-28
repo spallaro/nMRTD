@@ -52,10 +52,12 @@ public class ReportOutputTests
         Assert.False(DataGroup(json, 1).TryGetProperty("information", out _));
         Assert.False(DataGroup(json, 1).TryGetProperty("raw", out _));
         Assert.Equal("succeeded", root.GetProperty("activeAuthentication").GetProperty("status").GetString());
-        // DG11 and DG12 were added after EF.SOD was signed: no hash to compare, which is not a failure.
+        // DG11 and DG12 were added after EF.SOD was signed: nobody signed them.
         Assert.Equal("not-in-sod", DataGroup(json, 11).GetProperty("hash").GetString());
-        Assert.Equal(ExitCodes.Success, root.GetProperty("exitCode").GetInt32());
-        Assert.Equal(0, root.GetProperty("failedChecks").GetArrayLength());
+        Assert.StartsWith("not signed", DataGroup(json, 11).GetProperty("warning").GetString());
+        Assert.False(DataGroup(json, 1).TryGetProperty("warning", out _));
+        Assert.Equal(ExitCodes.DataGroupNotSigned, root.GetProperty("exitCode").GetInt32());
+        Assert.Equal(2, root.GetProperty("failedChecks").GetArrayLength());
     }
 
     [Fact]
@@ -204,7 +206,7 @@ public class ReportOutputTests
         Assert.Equal("TEST", dg1.Element("information")!.Element("secondaryIdentifiers")!.Element("secondaryIdentifier")!.Value);
         Assert.Equal("image/jpeg", root.Element("dataGroups")!.Elements("dataGroup").First(d => d.Element("number")!.Value == "2")
             .Element("information")!.Element("faces")!.Element("face")!.Element("mimeType")!.Value);
-        Assert.Empty(root.Element("failedChecks")!.Elements());
+        Assert.Equal(2, root.Element("failedChecks")!.Elements("failedCheck").Count());
         Assert.Null(root.Element("error")); // null fields are left out
     }
 
@@ -223,8 +225,9 @@ public class ReportOutputTests
         Assert.Contains("  DG5: not present", text);
         Assert.Contains("Document number: " + SimulatedDocument.DocumentNumber, text);
         Assert.Contains("Secondary identifiers: TEST", text);
-        Assert.Contains("Failed checks: none", text);
-        Assert.Contains("Exit code: 0", text);
+        Assert.Contains("    Warning: not signed: anyone can have written this data group", text);
+        Assert.Contains("  [-51] DG11 is not signed: EF.SOD does not list it", text);
+        Assert.Contains("Exit code: -51", text);
     }
 
     [Fact]

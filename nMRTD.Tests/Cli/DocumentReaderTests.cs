@@ -8,6 +8,7 @@ using Org.BouncyCastle.Asn1.X509;
 using nMRTD.SmartCards;
 using nMRTD.Cli;
 using nMRTD.Lds;
+using nMRTD.Lds.Icao;
 using nMRTD.Tests.Helpers;
 using nMRTD.Verification;
 using static nMRTD.Tests.EndToEnd.EndToEnd;
@@ -247,26 +248,102 @@ public sealed class DocumentReaderTests
         Assert.Equal(ExitCodes.HashMismatch, report.ExitCode());
     }
 
+    /// <summary>Only a document that does not offer Active Authentication passes without it.</summary>
     [Theory]
-    [InlineData("error")]
-    [InlineData("unverifiable")]
-    [InlineData("not-available")]
-    public void InconclusiveActiveAuthenticationIsNotAFailure(string status)
+    [InlineData("error", ExitCodes.ChipNotVerified)]
+    [InlineData("unverifiable", ExitCodes.ChipNotVerified)]
+    [InlineData("not-available", ExitCodes.Success)]
+    public void InconclusiveActiveAuthenticationIsNotAPass(string status, int exitCode)
     {
         var report = new ReadReport();
         report.ActiveAuthentication.Status = status;
 
-        Assert.Equal(ExitCodes.Success, report.ExitCode());
+        Assert.Equal(exitCode, report.ExitCode());
     }
 
+    /// <summary>A copy with the genuine DG15 but not its private key refuses to answer.</summary>
+    [Theory]
+    [InlineData(false, ExitCodes.ChipNotVerified)]
+    [InlineData(true, ExitCodes.Success)] // nothing is checked against EF.SOD
+    public void CopyThatCannotSignIsNotAPass(bool skipPassiveAuthentication, int exitCode)
+    {
+        SimulatedChip chip = new SimulatedDocument { ActiveAuthenticationKey = SimulatedDocument.RsaKey1024 }.Build();
+        chip.ActiveAuthenticationKey = null;
+
+        ReadReport report = Run(chip, Mrz, skipPassiveAuthentication: skipPassiveAuthentication).Report;
+
+        Assert.Equal("error", report.ActiveAuthentication.Status);
+        Assert.Equal(exitCode, report.ExitCode());
+    }
+
+    /// <summary>One proof that the chip is genuine is enough.</summary>
     [Fact]
-    public void DataGroupWithoutAHashInTheSodIsNotAFailure()
+    public void ChipAuthenticationMakesUpForActiveAuthentication()
+    {
+        var document = new SimulatedDocument { ActiveAuthenticationKey = SimulatedDocument.RsaKey1024 };
+        document.ChipAuthenticationKeys.Add(new SimulatedChip.CaKey(SecurityInfo.ID_CA_ECDH_AES_CBC_CMAC_128, SimulatedDocument.GenerateEc(13), 1));
+        SimulatedChip chip = document.Build();
+        chip.ActiveAuthenticationKey = null;
+
+        ReadReport report = Run(chip, Mrz).Report;
+
+        Assert.Equal("succeeded", report.ChipAuthentication.Status);
+        Assert.Equal("error", report.ActiveAuthentication.Status);
+        Assert.Empty(report.FailedChecks());
+    }
+
+    /// <summary>A signed DG14 or DG15 whose key cannot be read does not look like a document without the
+    /// protocol.</summary>
+    [Theory]
+    [InlineData(14)]
+    [InlineData(15)]
+    public void UnreadableChipKeyIsNotAPass(int dataGroup)
+    {
+        SimulatedChip chip = new SimulatedDocument().Build();
+        chip.ApplicationFiles[(short)(0x0100 + dataGroup)] = dataGroup == 14
+            ? new DG14File([new ChipAuthenticationInfo(SecurityInfo.ID_CA_ECDH_AES_CBC_CMAC_128, 1, null)]).GetEncoded()!
+            : Tlv.Encode(0x6F, [0x30, 0x03, 0x02, 0x01, 0x05]);
+        chip.ApplicationFiles[PassportService.EF_SOD] = SignedSod(chip, NistObjectIdentifiers.IdSha256.Id);
+
+        ReadReport report = Run(chip, Mrz).Report;
+
+        Assert.Equal("match", report.DataGroups.Single(d => d.Number == dataGroup).Hash);
+        Assert.Equal("error", (dataGroup == 14 ? report.ChipAuthentication : report.ActiveAuthentication).Status);
+        Assert.Equal([ExitCodes.ChipNotVerified], report.FailedChecks().Select(c => c.Code));
+    }
+
+    /// <summary>A forged data group added to a genuine document, whose EF.SOD does not list it.</summary>
+    [Fact]
+    public void DataGroupWithoutAHashInTheSodIsNotAPass()
+    {
+        SimulatedChip chip = new SimulatedDocument().Build();
+        chip.ApplicationFiles[PassportService.EF_DG11] = new DG11File("MALLORY<<ATTACKER", null, "FAKE-ID-999", "19700101",
+            null, null, null, null, null, null, null, null, null).GetEncoded()!;
+
+        (ReadReport report, StringWriter log) = Run(chip, Mrz);
+
+        Assert.Equal([new FailedCheck(ExitCodes.DataGroupNotSigned, "DG11 is not signed: EF.SOD does not list it")], report.FailedChecks());
+        Assert.Contains("DG11: NOT SIGNED", log.ToString());
+
+        chip.ApplicationFiles.Remove(PassportService.EF_DG1);
+        report = Run(chip, Mrz).Report;
+        Assert.Equal([ExitCodes.DataGroupMissing, ExitCodes.DataGroupNotSigned], report.FailedChecks().Select(c => c.Code));
+        Assert.Equal(ExitCodes.DataGroupMissing, report.ExitCode());
+    }
+
+    /// <summary>What is wrong with the document comes first, what could not be checked last.</summary>
+    [Fact]
+    public void FailedChecksAreInTheDocumentedOrder()
     {
         var report = new ReadReport();
-        report.PassiveAuthentication.Signature = "valid";
+        report.PassiveAuthentication.Signature = "error";
+        report.PassiveAuthentication.Missing = "DG15";
+        report.ActiveAuthentication.Status = "error";
         report.DataGroups.Add(new DataGroupResult(11) { Present = true, Hash = "not-in-sod" });
+        report.DataGroups.Add(new DataGroupResult(2) { Present = true, Hash = "mismatch" });
 
-        Assert.Empty(report.FailedChecks());
+        Assert.Equal([ExitCodes.HashMismatch, ExitCodes.DataGroupMissing, ExitCodes.DataGroupNotSigned, ExitCodes.ChipNotVerified,
+            ExitCodes.PassiveAuthenticationNotVerifiable], report.FailedChecks().Select(c => c.Code));
     }
 
     /// <summary>DG3 needs Terminal Authentication, so not reading it is normal.</summary>
@@ -279,8 +356,7 @@ public sealed class DocumentReaderTests
         Assert.Null(report.PassiveAuthentication.Missing);
     }
 
-    /// <summary>A copy that hides DG15, to avoid Active Authentication, is reported; the exit code does not
-    /// change.</summary>
+    /// <summary>A copy that hides DG15, to avoid Active Authentication, is not a pass.</summary>
     [Fact]
     public void HiddenDataGroupIsReportedAsMissing()
     {
@@ -293,7 +369,8 @@ public sealed class DocumentReaderTests
         Assert.Equal("DG15", report.PassiveAuthentication.Missing);
         Assert.Contains("WARNING: EF.SOD lists DG15", log.ToString());
         Assert.Equal("not-available", report.ActiveAuthentication.Status);
-        Assert.Equal(ExitCodes.Success, report.ExitCode());
+        Assert.Equal([new FailedCheck(ExitCodes.DataGroupMissing, "EF.SOD lists DG15, but the chip did not give it")], report.FailedChecks());
+        Assert.Equal(ExitCodes.DataGroupMissing, report.ExitCode());
         var output = new MemoryStream();
         ReportOutput.Write(report, new OutputOptions(false, false, true), OutputFormat.Text, output);
         string text = System.Text.Encoding.UTF8.GetString(output.ToArray());

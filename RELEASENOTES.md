@@ -3,6 +3,21 @@
 nMRTD has its own version numbers, independent of JMRTD's; each release says which JMRTD and SCUBA
 code it is based on.
 
+## Unreleased
+
+### Changed
+
+- **CLI: three cases that a copied or altered chip could use now fail**, where the tool only reported them and
+  ended with exit code 0. A program that reads the exit code can see the new codes:
+  - `-49`: the chip does not give a data group that EF.SOD lists (not DG3 and DG4, which need Terminal
+    Authentication). A copy can hide DG14 or DG15 to avoid Chip or Active Authentication.
+  - `-50`: the document offers Chip or Active Authentication, but none could be completed and verified. This
+    includes a DG14 or DG15 whose key cannot be read, which looked like a document without the protocol.
+  - `-51`: the chip gives a data group that EF.SOD does not list, so nobody signed it. Its content is still
+    shown, with a `warning`.
+
+  `--skip-passive-authentication` leaves these checks out. The library does not change.
+
 ## 0.13.0 (2026-12-24)
 
 Based on JMRTD 0.8.12-SNAPSHOT (`5222fa15`) and SCUBA 0.1.2, as 0.12.0.

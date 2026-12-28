@@ -98,12 +98,24 @@ public static class ExitCodes
     /// against the trusted CSCAs.</summary>
     public const int PassiveAuthenticationNotVerifiable = -48;
 
+    /// <summary>The chip did not give a data group that EF.SOD lists (other than DG3 and DG4, which need Terminal
+    /// Authentication): a copy can hide DG14 or DG15 to avoid Chip or Active Authentication.</summary>
+    public const int DataGroupMissing = -49;
+
+    /// <summary>The document offers Chip or Active Authentication, but none could be completed and verified: nothing
+    /// shows that the chip is not a copy.</summary>
+    public const int ChipNotVerified = -50;
+
+    /// <summary>The chip gave a data group that EF.SOD does not list: nobody signed its content.</summary>
+    public const int DataGroupNotSigned = -51;
+
     /// <summary>The security checks in the order in which they decide the exit code: what is wrong with the document
     /// first, what could not be checked last.</summary>
     internal static readonly int[] CheckOrder =
     [
         HashMismatch, SodSignatureInvalid, DocumentSignerNotTrusted, DocumentSignerRevoked, IssuingStateMismatch,
-        ChipAuthenticationFailed, ActiveAuthenticationFailed, KeyNotAuthenticated, PassiveAuthenticationNotVerifiable,
+        ChipAuthenticationFailed, ActiveAuthenticationFailed, KeyNotAuthenticated, DataGroupMissing, DataGroupNotSigned,
+        ChipNotVerified, PassiveAuthenticationNotVerifiable,
     ];
 }
 
