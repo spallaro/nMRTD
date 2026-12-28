@@ -1,5 +1,7 @@
 using nMRTD.Tests.Helpers;
 using nMRTD.Verification;
+using Org.BouncyCastle.Asn1;
+using Org.BouncyCastle.Asn1.X509;
 using Org.BouncyCastle.X509;
 using static nMRTD.Tests.Helpers.TestPki;
 
@@ -666,6 +668,98 @@ public sealed class CscaTrustStoreTests : IDisposable
         Assert.Empty(store.Warnings);
         Assert.Equal([one.Certificate, two.Certificate], store.Certificates);
         Assert.Equal(Crl(one).IssuerDN, Assert.Single(store.Crls).IssuerDN);
+    }
+
+    /// <summary>ICAO Doc 9303-12, 7.1: the other signers of a CSCA have a critical extended key usage.</summary>
+    [Theory]
+    [InlineData(null, false, true)]
+    [InlineData("2.23.136.1.1.3", true, false)] // Master List Signer
+    [InlineData("2.23.136.1.1.8", false, false)] // Deviation List Signer, not marked critical
+    [InlineData("2.23.136.1.1.9.8.1", true, false)] // LDS2 travel stamps
+    [InlineData("1.3.6.1.5.5.7.3.1", true, false)] // TLS server
+    [InlineData("1.3.6.1.5.5.7.3.1", false, true)]
+    [InlineData("2.5.29.37.0", true, true)] // any
+    public void CertificateForAnotherPurposeCannotSignADocument(string? purpose, bool critical, bool trusted)
+    {
+        Issuer csca = Csca(Utopia, Rsa());
+        X509Certificate signer = DocumentSigner(csca, Rsa().Public, customize: generator =>
+        {
+            generator.AddExtension(X509Extensions.KeyUsage, true, new KeyUsage(KeyUsage.DigitalSignature));
+            if (purpose != null)
+            {
+                generator.AddExtension(X509Extensions.ExtendedKeyUsage, critical, new DerSequence(new DerObjectIdentifier(purpose)));
+            }
+        });
+
+        CscaTrustStore.DocumentSignerCheck result = new CscaTrustStore([csca.Certificate]).CheckDocumentSigner(signer);
+
+        Assert.Equal(trusted, result.Trusted);
+        Assert.Equal(!trusted, result.Detail.Contains($"not to sign documents: its extended key usage is {purpose}"));
+    }
+
+    [Fact]
+    public void CertificateThatCannotSignIsNotADocumentSigner()
+    {
+        Issuer csca = Csca(Utopia, Rsa());
+        X509Certificate signer = DocumentSigner(csca, Rsa().Public,
+            customize: generator => generator.AddExtension(X509Extensions.KeyUsage, true, new KeyUsage(KeyUsage.KeyEncipherment)));
+
+        CscaTrustStore.DocumentSignerCheck result = new CscaTrustStore([csca.Certificate]).CheckDocumentSigner(signer);
+
+        Assert.False(result.Trusted);
+        Assert.Contains("key usage does not include signatures", result.Detail);
+    }
+
+    /// <summary>A CRL with one more extension: the kind, whether it is critical, and whether it lists every certificate.</summary>
+    public static TheoryData<string, bool, bool> CrlExtensions => new()
+    {
+        { "delta", true, false },
+        { "only CA certificates", true, false },
+        { "unknown", true, false },
+        { "unknown", false, true },
+        { "only an address", true, true },
+        { "number", true, true },
+    };
+
+    private static X509Crl CrlOfKind(string kind, bool critical, Issuer csca, DateTime thisUpdate, params X509Certificate[] revoked)
+    {
+        (DerObjectIdentifier oid, Asn1Encodable value) = kind switch
+        {
+            "delta" => (X509Extensions.DeltaCrlIndicator, (Asn1Encodable)new DerInteger(1)),
+            "only CA certificates" => (X509Extensions.IssuingDistributionPoint, new IssuingDistributionPoint(null, false, true, null, false, false)),
+            "only an address" => (X509Extensions.IssuingDistributionPoint, new IssuingDistributionPoint(
+                new DistributionPointName(new GeneralNames(new GeneralName(GeneralName.UniformResourceIdentifier, "https://example.org/crl"))),
+                false, false, null, false, false)),
+            "number" => (X509Extensions.CrlNumber, new DerInteger(1)),
+            _ => (new DerObjectIdentifier("1.2.3.4"), new DerInteger(1)),
+        };
+        return CrlWithExtension(csca, oid, critical, value, thisUpdate, revoked);
+    }
+
+    [Theory]
+    [MemberData(nameof(CrlExtensions))]
+    public void PartialCrlDoesNotProveThatTheCertificateIsNotRevoked(string kind, bool critical, bool complete)
+    {
+        Issuer csca = Csca(Utopia, Rsa());
+        X509Certificate signer = DocumentSigner(csca, Rsa().Public);
+        X509Crl partial = CrlOfKind(kind, critical, csca, Now.AddHours(-1));
+        X509Crl older = Crl(csca, revoked: signer);
+
+        Assert.Equal(complete ? RevocationStatus.NotRevoked : RevocationStatus.CrlInvalid,
+            new CscaTrustStore([csca.Certificate], [partial]).CheckRevocation(signer, csca.Certificate).Status);
+        // The complete one before it is used instead.
+        Assert.Equal(complete ? RevocationStatus.NotRevoked : RevocationStatus.Revoked,
+            new CscaTrustStore([csca.Certificate], [partial, older]).CheckRevocation(signer, csca.Certificate).Status);
+    }
+
+    [Fact]
+    public void PartialCrlCanRevoke()
+    {
+        Issuer csca = Csca(Utopia, Rsa());
+        X509Certificate signer = DocumentSigner(csca, Rsa().Public);
+        var store = new CscaTrustStore([csca.Certificate], [Crl(csca), CrlOfKind("delta", true, csca, Now.AddHours(-1), signer)]);
+
+        Assert.Equal(RevocationStatus.Revoked, store.CheckRevocation(signer, csca.Certificate).Status);
     }
 
     private static string ToPem(object pemObject)

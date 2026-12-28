@@ -89,7 +89,7 @@ internal static class TestPki
 
     /// <summary>A Document Signer certificate issued by <paramref name="csca"/>, with an authority key identifier.</summary>
     public static X509Certificate DocumentSigner(Issuer csca, AsymmetricKeyParameter publicKey, string signatureAlgorithm = "SHA256WITHRSA",
-        DateTime? notBefore = null, DateTime? notAfter = null, bool authorityKeyId = true)
+        DateTime? notBefore = null, DateTime? notAfter = null, bool authorityKeyId = true, Action<X509V3CertificateGenerator>? customize = null)
     {
         var generator = new X509V3CertificateGenerator();
         generator.SetSerialNumber(BigInteger.ValueOf(Interlocked.Increment(ref serial)));
@@ -102,6 +102,7 @@ internal static class TestPki
         {
             generator.AddExtension(X509Extensions.AuthorityKeyIdentifier, false, X509ExtensionUtilities.CreateAuthorityKeyIdentifier(csca.KeyPair.Public));
         }
+        customize?.Invoke(generator);
         return generator.Generate(new Asn1SignatureFactory(signatureAlgorithm, csca.KeyPair.Private));
     }
 
@@ -145,6 +146,21 @@ internal static class TestPki
             generator.AddCrlEntry(certificate.SerialNumber, Now.AddDays(-7), CrlReason.KeyCompromise);
         }
         generator.AddExtension(X509Extensions.AuthorityKeyIdentifier, false, X509ExtensionUtilities.CreateAuthorityKeyIdentifier(csca.KeyPair.Public));
+        return generator.Generate(new Asn1SignatureFactory("SHA256WITHRSA", csca.KeyPair.Private));
+    }
+
+    /// <summary>A CRL with one more extension.</summary>
+    public static X509Crl CrlWithExtension(Issuer csca, DerObjectIdentifier oid, bool critical, Asn1Encodable value, DateTime thisUpdate, params X509Certificate[] revoked)
+    {
+        var generator = new X509V2CrlGenerator();
+        generator.SetIssuerDN(csca.Certificate.SubjectDN);
+        generator.SetThisUpdate(thisUpdate);
+        generator.SetNextUpdate(Now.AddMonths(3));
+        foreach (X509Certificate certificate in revoked)
+        {
+            generator.AddCrlEntry(certificate.SerialNumber, Now.AddDays(-7), CrlReason.KeyCompromise);
+        }
+        generator.AddExtension(oid, critical, value);
         return generator.Generate(new Asn1SignatureFactory("SHA256WITHRSA", csca.KeyPair.Private));
     }
 

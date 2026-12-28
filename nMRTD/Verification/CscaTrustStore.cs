@@ -313,6 +313,10 @@ public sealed class CscaTrustStore
             try
             {
                 documentSigner.Verify(csca.GetPublicKey());
+                if (OtherPurpose(documentSigner) is { } purpose)
+                {
+                    return new DocumentSignerCheck(false, null, $"the certificate was issued by a trusted CSCA, but not to sign documents: {purpose}");
+                }
                 string validity = csca.IsValid(documentSigner.NotBefore)
                     ? "the CSCA certificate was valid when the Document Signer certificate was issued"
                     : "the CSCA certificate was NOT valid when the Document Signer certificate was issued";
@@ -329,6 +333,33 @@ public sealed class CscaTrustStore
             $"the signature does not verify with any of the {candidates.Count} trusted CSCA certificate(s) for {issuer}");
     }
 
+    /// <summary>
+    /// Why a certificate of a CSCA is not a Document Signer certificate, or <c>null</c>. A CSCA also issues certificates
+    /// that sign master lists, deviation lists, LDS2 objects or bar codes: they cannot sign a document. ICAO Doc 9303-12
+    /// (7.1 and tables 7 and 8) requires of them a critical extended key usage, which a Document Signer must not have,
+    /// and of a Document Signer the key usage <c>digitalSignature</c>. More tolerant than that: a certificate without key
+    /// usage, or with an extended key usage that is neither critical nor of ICAO, is accepted.
+    /// </summary>
+    private static string? OtherPurpose(X509Certificate certificate)
+    {
+        if (certificate.GetKeyUsage() is { } keyUsage && !keyUsage.Take(2).Contains(true)) // digitalSignature, nonRepudiation
+        {
+            return "its key usage does not include signatures";
+        }
+        IList<DerObjectIdentifier>? purposes = certificate.GetExtendedKeyUsage();
+        if (purposes == null || purposes.Contains(KeyPurposeID.AnyExtendedKeyUsage))
+        {
+            return null;
+        }
+        bool isCritical = certificate.GetCriticalExtensionOids().Contains(X509Extensions.ExtendedKeyUsage.Id);
+        return isCritical || purposes.Any(purpose => purpose.On(IcaoSecurity))
+            ? $"its extended key usage is {string.Join(", ", purposes)}"
+            : null;
+    }
+
+    /// <summary>id-icao-mrtd-security: the purposes of the other signers of a CSCA are under it.</summary>
+    private static readonly DerObjectIdentifier IcaoSecurity = new("2.23.136.1.1");
+
     /// <summary>The outcome of the revocation check of a Document Signer certificate.</summary>
     /// <param name="Status">the outcome</param>
     /// <param name="Detail">the CRL used (its dates) and, when revoked, the revocation date and reason</param>
@@ -339,7 +370,7 @@ public sealed class CscaTrustStore
     /// that CSCA: CRLs whose issuer is the CSCA's name and whose signature verifies with a trusted CSCA certificate
     /// of that name (after a key rollover the current CRL is signed with the new key, and also covers certificates
     /// issued with the old one). The most recent such CRL is used. A CRL past its next update is still used, and
-    /// that is reported.
+    /// that is reported. A delta or partial CRL can only show that the certificate is revoked.
     /// </summary>
     /// <remarks>
     /// After a CSCA name change the CRL of the new name also covers the certificates issued under the old one (ICAO
@@ -361,10 +392,17 @@ public sealed class CscaTrustStore
                 : $"no CRL of the CSCA that issued the Document Signer certificate ({crls.Count} CRL(s) of another name given, with no proof that it is the same CSCA)");
         }
 
-        X509Crl? crl = ofIssuer
+        List<X509Crl> verified = ofIssuer
             .Where(candidate => certificates.Any(key => key.SubjectDN.Equivalent(candidate.IssuerDN) && Verifies(candidate, key)))
             .OrderByDescending(candidate => candidate.ThisUpdate)
-            .FirstOrDefault();
+            .ToList();
+        // A CRL that does not list every revoked certificate counts only if it lists this one.
+        X509Crl? crl = verified.FirstOrDefault(candidate => IsComplete(candidate) || candidate.GetRevokedCertificate(documentSigner.SerialNumber) != null);
+        if (crl == null && verified.Count > 0)
+        {
+            return new RevocationCheck(RevocationStatus.CrlInvalid,
+                $"the {verified.Count} CRL(s) of the CSCA are delta or partial CRLs, or have an unknown critical extension: they do not prove that the certificate is not revoked");
+        }
         if (crl == null)
         {
             return new RevocationCheck(RevocationStatus.CrlInvalid,
@@ -388,6 +426,34 @@ public sealed class CscaTrustStore
             : "";
         return new RevocationCheck(RevocationStatus.Revoked, $"revoked on {entry.RevocationDate:yyyy-MM-dd}{reason}, in the {dates}");
     }
+
+    /// <summary>Whether a CRL lists every revoked certificate of its issuer, as all those of the eMRTD PKI must (ICAO Doc
+    /// 9303-12, D.1.2.3 and table 10): not a delta CRL, nor one for some certificates or reasons only, nor one with a
+    /// critical extension that is not known here, which can limit it in another way (RFC 5280, 5.2).</summary>
+    private static bool IsComplete(X509Crl crl)
+    {
+        if (crl.GetCriticalExtensionOids()?.All(KnownCrlExtensions.Contains) == false
+            || crl.GetExtensionValue(X509Extensions.DeltaCrlIndicator) != null)
+        {
+            return false;
+        }
+        if (crl.GetExtensionValue(X509Extensions.IssuingDistributionPoint) is not { } value)
+        {
+            return true;
+        }
+        // Not in table 10 either, but one that only says where the CRL is published does not limit it. Bouncy Castle has
+        // already decoded it when it built the CRL.
+        var scope = IssuingDistributionPoint.GetInstance(X509ExtensionUtilities.FromExtensionValue(value));
+        return !scope.OnlyContainsCACerts && !scope.OnlyContainsAttributeCerts && scope.OnlySomeReasons == null && !scope.IsIndirectCrl;
+    }
+
+    /// <summary>The extensions of a complete CRL in table 10 of ICAO Doc 9303-12 (none should be critical), and the one
+    /// that <see cref="IsComplete"/> reads.</summary>
+    private static readonly HashSet<string> KnownCrlExtensions =
+    [
+        X509Extensions.AuthorityKeyIdentifier.Id, X509Extensions.IssuerAlternativeName.Id, X509Extensions.CrlNumber.Id,
+        X509Extensions.IssuingDistributionPoint.Id,
+    ];
 
     /// <summary>
     /// The name of a CSCA and those it took later, following the trusted link certificates: issued under the old

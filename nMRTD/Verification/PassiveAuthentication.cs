@@ -49,7 +49,7 @@ public static class PassiveAuthentication
         var result = new PassiveAuthenticationResult();
         VerifyHashes(sod, dataGroups, result);
         VerifySignature(new SignedObject(sod.GetDigestEncryptionAlgorithm, sod.GetDocSigningCertificate, sod.GetEContent,
-            sod.GetEncryptedDigest, sod.GetDigestEncryptionAlgorithmParams), result);
+            sod.GetEncryptedDigest, sod.GetDigestEncryptionAlgorithmParams, sod.GetSignerInfoDigestAlgorithm), result);
         if (trustStore != null)
         {
             VerifyDocumentSigner(trustStore, result);
@@ -113,7 +113,8 @@ public static class PassiveAuthentication
             () => SignedDataUtil.GetCertificates(signedData).LastOrDefault(),
             () => SignedDataUtil.GetEContent(signedData),
             () => SignedDataUtil.GetEncryptedDigest(signedData),
-            () => SignedDataUtil.GetDigestEncryptionAlgorithmParams(signedData)), result);
+            () => SignedDataUtil.GetDigestEncryptionAlgorithmParams(signedData),
+            () => SignedDataUtil.GetSignerInfoDigestAlgorithm(signedData)), result);
         if (trustStore != null)
         {
             VerifyDocumentSigner(trustStore, result);
@@ -128,7 +129,8 @@ public static class PassiveAuthentication
         Func<X509Certificate?> Certificate,
         Func<byte[]> Content,
         Func<byte[]> Signature,
-        Func<RsassaPssParameters?> PssParameters);
+        Func<RsassaPssParameters?> PssParameters,
+        Func<string?> DigestAlgorithm);
 
     private static void VerifySignature(SignedObject signedObject, PassiveAuthenticationResult result)
     {
@@ -196,8 +198,12 @@ public static class PassiveAuthentication
         RsassaPssParameters? pssParameters = signedObject.PssParameters();
         if (pssParameters == null)
         {
-            description = algorithm;
-            return SignerUtilities.GetSigner(algorithm);
+            // "RSA" alone (the OID rsaEncryption) is PKCS #1 v1.5 with the digest algorithm of the signer info (RFC 3370,
+            // 3.2). Bouncy Castle's "RSA" signer expects the digest itself, and found every such signature wrong.
+            description = algorithm == "RSA"
+                ? (signedObject.DigestAlgorithm() ?? throw new NotSupportedException("Unknown digest algorithm in the signer info")).Replace("-", "") + "withRSA"
+                : algorithm;
+            return SignerUtilities.GetSigner(description);
         }
 
         if (!PkcsObjectIdentifiers.IdMgf1.Equals(pssParameters.MaskGenAlgorithm.Algorithm))
