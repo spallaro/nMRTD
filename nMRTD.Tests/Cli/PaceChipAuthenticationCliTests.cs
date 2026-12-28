@@ -68,10 +68,10 @@ public partial class PaceChipAuthenticationTests
     {
         ReadReport report = Read(CopyWithForgedGenerator(), SimulatedChip.ChipFault.PaceCamForgedGenerator);
 
-        Assert.Equal("PACE", report.AccessProtocol);
-        Assert.Equal("valid", report.PaceChipAuthentication.Signature);
-        Assert.Equal("failed", report.PaceChipAuthentication.Status);
-        Assert.Equal(ExitCodes.ChipAuthenticationFailed, report.ExitCode());
+        // PACE does not start: the domain parameters are not those of a published group.
+        Assert.Null(report.AccessProtocol);
+        Assert.Contains("published group", report.Error);
+        Assert.Equal(ExitCodes.PaceFailed, report.ExitCode());
     }
 
     [Theory]

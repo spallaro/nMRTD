@@ -22,7 +22,7 @@ public class PaceDomainParameterInfoTests
         new(new DerObjectIdentifier(PACEDomainParameterInfo.ID_EC_PUBLIC_KEY),
             new X9ECParameters(ec.Curve, new X9ECPoint(ec.G, false), ec.N, ec.H).ToAsn1Object());
 
-    private static AlgorithmIdentifier X942DhParameters(DHParameters dh) =>
+    internal static AlgorithmIdentifier X942DhParameters(DHParameters dh) =>
         new(new DerObjectIdentifier(PACEDomainParameterInfo.ID_DH_PUBLIC_NUMBER),
             new DHDomainParameters(new DerInteger(dh.P), new DerInteger(dh.G), new DerInteger(dh.Q), null, null));
 

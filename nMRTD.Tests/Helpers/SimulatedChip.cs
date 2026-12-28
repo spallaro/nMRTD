@@ -120,6 +120,9 @@ internal sealed class SimulatedChip : CardService
         /// <summary>PACE-CAM by a copy that has no private key: with the public key as the generator of the PACE domain
         /// parameters, it sends its mapping private key as the Chip Authentication data.</summary>
         PaceCamForgedGenerator,
+
+        /// <summary>PACE: the encrypted nonce is empty, so that the password does not matter.</summary>
+        PaceEmptyNonce,
     }
 
     // ---- Observations ----
@@ -576,7 +579,7 @@ internal sealed class SimulatedChip : CardService
         {
             case 1:
                 // Doc 9303-11, 4.4.3.3.2: the nonce s has l = 128 bits for 3DES and AES-128, 256 for AES-192 and AES-256.
-                pace.Nonce = RandomBytes(pace.PasswordKey.Length <= 16 ? 16 : 32);
+                pace.Nonce = Fault == ChipFault.PaceEmptyNonce ? [] : RandomBytes(pace.PasswordKey.Length <= 16 ? 16 : 32);
                 return Ok(Tlv.Encode(0x7C, Tlv.Encode(0x80, Cbc(true, pace.Aes, pace.PasswordKey, new byte[BlockSize(pace.Aes)], pace.Nonce))));
             case 2:
                 byte[] mapping = PaceMap(pace, Tlv.Find(data, 0x81)!);

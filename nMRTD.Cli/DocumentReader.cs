@@ -269,10 +269,17 @@ public sealed class DocumentReader
         // Standardized domain parameters (parameter id 0-31) or explicit ones from a PACEDomainParameterInfo
         // in EF.CardAccess (parameter id 32 and up, or no parameter id).
         Org.BouncyCastle.Math.BigInteger? parameterId = paceInfo.GetParameterId();
+        bool isExplicit = parameterId == null || parameterId.IntValue > PaceParameters.MaxStandardizedParameterId;
         object staticParameters;
         try
         {
             staticParameters = PaceParameters.Resolve(paceInfo, cardAccessFile.GetSecurityInfos());
+        }
+        catch (ArgumentException e) when (isExplicit)
+        {
+            // Not a reason to use BAC by itself: a copied chip can write parameters of its choice.
+            throw new ReadFailure(ExitCodes.PaceFailed,
+                $"The document offers PACE with explicit domain parameters that cannot be used ({e.Message}). Use --bac with the MRZ access key to read it without PACE.", e);
         }
         catch (ArgumentException e)
         {
@@ -280,7 +287,7 @@ public sealed class DocumentReader
             return false;
         }
 
-        if (parameterId == null || parameterId.IntValue > PaceParameters.MaxStandardizedParameterId)
+        if (isExplicit)
         {
             report.ExplicitPaceParameters = true;
             _out.WriteLine("Using explicit PACE domain parameters from EF.CardAccess.");

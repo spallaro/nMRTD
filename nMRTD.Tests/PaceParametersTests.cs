@@ -86,6 +86,40 @@ public class PaceParametersTests
     public void MissingDomainParameterInfoIsRejected() =>
         Assert.Throws<ArgumentException>(() => PaceParameters.Resolve(Pace(SecurityInfo.ID_PACE_DH_GM_AES_CBC_CMAC_128, 40), []));
 
+    private static readonly DHParameters Rfc3526 = Org.BouncyCastle.Crypto.Agreement.DHStandardGroups.rfc3526_2048;
+
+    private static object Resolve(DHParameters dh) => PaceParameters.Resolve(Pace(SecurityInfo.ID_PACE_DH_GM_AES_CBC_CMAC_128, 40),
+        [new PACEDomainParameterInfo(SecurityInfo.ID_PACE_DH_GM, PaceDomainParameterInfoTests.X942DhParameters(dh), BigInteger.ValueOf(40))]);
+
+    [Fact]
+    public void PublishedDhGroupIsAccepted() =>
+        Assert.Equal(Rfc3526.P, Assert.IsType<DHParameters>(Resolve(new DHParameters(Rfc3526.P, Rfc3526.G, Rfc3526.P.ShiftRight(1)))).P);
+
+    /// <summary>EF.CardAccess is not signed: a false chip can write a group in which it finds the access key.</summary>
+    [Fact]
+    public void DhGroupThatIsNotPublishedIsRejected()
+    {
+        BigInteger q = Rfc3526.P.ShiftRight(1);
+
+        Assert.Throws<ArgumentException>(() => Resolve(new DHParameters(Rfc3526.P.Subtract(BigInteger.ValueOf(4)), Rfc3526.G, q)));
+        Assert.Throws<ArgumentException>(() => Resolve(new DHParameters(Rfc3526.P, BigInteger.ValueOf(3), q)));
+        Assert.Throws<ArgumentException>(() => Resolve(new DHParameters(Rfc3526.P, Rfc3526.G, BigInteger.ValueOf(11))));
+    }
+
+    [Fact]
+    public void CurveThatIsWeakOrNotPublishedIsRejected()
+    {
+        ECDomainParameters weak = Util.GetECDomainParameters("secp112r1");
+        var otherGenerator = new ECDomainParameters(Secp256k1.Curve, Secp256k1.G.Multiply(BigInteger.Two).Normalize(), Secp256k1.N, Secp256k1.H);
+
+        foreach (ECDomainParameters curve in new[] { weak, otherGenerator })
+        {
+            var e = Assert.Throws<ArgumentException>(() => PaceParameters.Resolve(Pace(SecurityInfo.ID_PACE_ECDH_GM_AES_CBC_CMAC_128, 32),
+                [EcDomainInfo(SecurityInfo.ID_PACE_ECDH_GM, curve, 32)]));
+            Assert.Contains("published group", e.Message);
+        }
+    }
+
     /// <summary>PACE end to end with domain parameters that are not standardized: EF.CardAccess advertises
     /// proprietary parameter id 32 and carries the parameters in a PACEDomainParameterInfo.</summary>
     [Theory]
