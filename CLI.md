@@ -122,7 +122,10 @@ with the access key given (CAN or MRZ):
 
 - standardized domain parameters (parameter id 0 to 31) are used directly;
 - explicit domain parameters are taken from the matching `PACEDomainParameterInfo` (a proprietary
-  parameter id, 32 and up, or no parameter id).
+  parameter id, 32 and up, or no parameter id). They are accepted only if they are those of a published group (a named
+  curve of at least 192 bits, or a Diffie-Hellman group of RFC 5114, RFC 3526 or RFC 7919), because EF.CardAccess is
+  not signed and in a weak group a false chip could find the access key. If they are not accepted, the tool ends with
+  exit code `-21` instead of using BAC: `--bac` reads the document without PACE.
 
 A document that offers PACE with **Chip Authentication Mapping** (PACE-CAM) must offer another mapping too;
 the tool chooses PACE-CAM, because it also proves that the chip is the original one (Doc 9303-11, 4.4.3.5).
@@ -138,7 +141,7 @@ The result is in `paceChipAuthentication`. Chip Authentication (step 5) is perfo
 
 | Mode | Behavior |
 |---|---|
-| default | PACE; when the document has no EF.CardAccess (or a malformed one) or no `PACEInfo`, or the parameters cannot be resolved, BAC with the MRZ access key. A CAN has no fallback (exit code `-20`). |
+| default | PACE; when the document has no EF.CardAccess (or a malformed one) or no `PACEInfo`, or the standardized parameters are unknown, BAC with the MRZ access key. A CAN has no fallback (exit code `-20`). |
 | `--pace` | PACE only: a document without PACE ends with exit code `-20`. |
 | `--bac` | BAC only, straight away. |
 
@@ -196,7 +199,8 @@ With `--csca`, the tool checks that the Document Signer certificate was issued b
   certificate's issuer, narrowed by the authority key identifier when both certificates have one. Each
   candidate is tried, because a country can have several CSCA keys under the same name (key rollover).
 - **Verdict:** `trusted` when the certificate's signature verifies with a candidate's key (RSA,
-  RSASSA-PSS or EC); `untrusted` otherwise, with the reason; `no-certificate` when EF.SOD has no
+  RSASSA-PSS or EC) and the certificate is not for another purpose, such as signing master lists or bar codes (its
+  key usage and extended key usage, Doc 9303-12, 7.1); `untrusted` otherwise, with the reason; `no-certificate` when EF.SOD has no
   Document Signer certificate.
 - **Dates:** reported, not enforced. The result says whether the CSCA certificate was valid when the
   Document Signer certificate was issued, and whether the Document Signer certificate is valid today.
@@ -210,7 +214,8 @@ With `--csca`, the tool checks that the Document Signer certificate was issued b
   the current CRL is signed with the new key and also covers the certificates issued with the old one),
   takes the most recent one and looks up the certificate's serial number: `revoked` (exit code `-46`,
   with the revocation date and reason), `not-revoked`, `no-crl` (no CRL of that CSCA was given) or
-  `crl-invalid` (the CRLs of that CSCA do not verify). After a CSCA name change, as the
+  `crl-invalid` (the CRLs of that CSCA do not verify, or are only delta or partial ones, which cannot show that a
+  certificate is not revoked). After a CSCA name change, as the
   Italian CSCA's in 2020, the CRL of the new name also covers the certificates issued under the old one
   (Doc 9303-12, which departs from RFC 5280 here). The tool wants proof that it is the same CSCA, as China,
   Hong Kong and Macao have different ones with the same country: trusted link certificates from the old name to
@@ -297,7 +302,7 @@ original. See `chipAuthentication`, `activeAuthentication` and `paceChipAuthenti
 | `-11` | The card could not be connected (no card on the reader, or it was removed). |
 | `-12` | The wait for a reader and a document (`--wait`) was stopped with Ctrl+C. |
 | `-20` | PACE is not available: `--pace` or a CAN on a document without PACE. |
-| `-21` | PACE failed (wrong access key, or the chip rejected it). |
+| `-21` | PACE failed (wrong access key, the chip rejected it, or explicit domain parameters that are not accepted). |
 | `-22` | BAC failed (wrong access key, or the chip rejected it). |
 | `-30` | Card communication error while reading (card removed, chip error). |
 | `-31` | Unexpected error (for example a malformed file). |
@@ -401,6 +406,10 @@ Failed checks:
   [-40] DG2 hash does not match EF.SOD
 Exit code: -40
 ```
+
+A control character in a text of the chip, such as a line break or an escape sequence in the name of a certificate,
+is written as `\uXXXX` in the text output and in the `--verbose` trace, so that it cannot add a false line or hide a
+true one. The XML does the same with the characters that XML does not allow; the JSON has its own escapes.
 
 ### JSON (`--output-json`)
 

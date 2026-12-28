@@ -329,7 +329,7 @@ public static class ReportOutput
                 xml.WriteEndElement();
                 return;
             default:
-                xml.WriteElementString(name, Scalar(node));
+                xml.WriteElementString(name, SafeText.ForXml(Scalar(node)));
                 return;
         }
     }
@@ -374,7 +374,7 @@ public static class ReportOutput
                 }
                 if (array.All(item => item is JsonValue))
                 {
-                    text.Append(pad).Append(label).Append(": ").AppendLine(string.Join(", ", array.Select(Scalar)));
+                    text.Append(pad).Append(label).Append(": ").AppendLine(string.Join(", ", array.Select(Line)));
                     return;
                 }
                 text.Append(pad).Append(label).AppendLine(":");
@@ -403,7 +403,7 @@ public static class ReportOutput
                     }
                     else if (key == "failedChecks")
                     {
-                        text.Append(pad).Append("  [").Append(Scalar(itemObject["code"])).Append("] ").AppendLine(Scalar(itemObject["description"]));
+                        text.Append(pad).Append("  [").Append(Scalar(itemObject["code"])).Append("] ").AppendLine(Line(itemObject["description"]));
                     }
                     else
                     {
@@ -414,7 +414,7 @@ public static class ReportOutput
                 }
                 return;
             default:
-                text.Append(pad).Append(label).Append(": ").AppendLine(Scalar(value));
+                text.Append(pad).Append(label).Append(": ").AppendLine(Line(value));
                 return;
         }
     }
@@ -431,6 +431,9 @@ public static class ReportOutput
         }
         return result;
     }
+
+    /// <summary>A value in the text output, where it must stay on its line.</summary>
+    private static string Line(JsonNode? node) => SafeText.ForLine(Scalar(node));
 
     private static string Scalar(JsonNode? node)
     {

@@ -16,7 +16,31 @@ code it is based on.
   - `-51`: the chip gives a data group that EF.SOD does not list, so nobody signed it. Its content is still
     shown, with a `warning`.
 
-  `--skip-passive-authentication` leaves these checks out. The library does not change.
+  `--skip-passive-authentication` leaves these checks out.
+- **Explicit PACE domain parameters are accepted only if they are those of a published group.** EF.CardAccess is not
+  signed: with a weak group a false chip could find the access key from one attempt. `PaceParameters.Resolve` throws an
+  `ArgumentException` for the others; the tool ends with exit code `-21`, and does not go on with BAC unless `--bac` is
+  given. The standardized parameters (0 to 31) do not change.
+- **`CscaTrustStore.CheckDocumentSigner` does not trust a certificate that the CSCA issued for another purpose**, such as
+  one that signs master lists, deviation lists or bar codes (ICAO Doc 9303-12, 7.1).
+- **`CscaTrustStore.CheckRevocation`: a delta or partial CRL, or one with an unknown critical extension, does not prove
+  that a certificate is not revoked.** It still counts if it lists the certificate. Without a complete CRL the outcome is
+  `CrlInvalid`.
+- `BacKey.ToString()` and `PaceKeySpec.ToString()` no longer print the access key, which could end up in a log, and
+  `PaceKeySpec.GetKey()` returns a copy.
+
+### Fixed
+
+- **PACE: a nonce shorter than 128 bits is refused.** With an empty one a false chip could complete PACE without knowing
+  the access key.
+- **Malformed content of a data group, EF.COM or EF.SOD is always an `IOException`** or another exception that the
+  documentation names. Some altered biometric data gave a `KeyNotFoundException`, an `IndexOutOfRangeException` or a
+  `NullReferenceException`.
+- **The signature of an EF.SOD that names its algorithm as `rsaEncryption`** is verified with the digest algorithm of the
+  signer info. It was always reported as invalid.
+- **CLI: text from the chip cannot change the look of the result.** Control characters, for example in the name of a
+  certificate, are written as `\uXXXX` in the text output and in the `--verbose` trace: they could add false lines or
+  hide the true ones. In the XML, a character that XML does not allow no longer stops the tool.
 
 ## 0.13.0 (2026-12-24)
 

@@ -44,7 +44,7 @@ static int Run(string[] args)
     }
 
     // The progress and the APDU trace go to stderr, and only with --verbose: stdout carries the result alone.
-    TextWriter log = options.Verbose ? Console.Error : TextWriter.Null;
+    TextWriter log = options.Verbose ? new SafeTextWriter(Console.Error) : TextWriter.Null;
 
     CscaTrustStore? trustStore = null;
     if (options.CscaPath != null)
@@ -320,6 +320,7 @@ static int ExtractStatusWord(string message)
 /// </summary>
 static void WriteLogEvent(LogEvent logEvent)
 {
+    using var error = new SafeTextWriter(Console.Error);
     ConsoleColor previousColor = Console.ForegroundColor;
     string time = logEvent.Timestamp.ToString("HH:mm:ss.fff", CultureInfo.InvariantCulture);
     try
@@ -327,7 +328,7 @@ static void WriteLogEvent(LogEvent logEvent)
         if (logEvent.Category == "APDU" && logEvent.Message.StartsWith("--> ", StringComparison.Ordinal))
         {
             Console.ForegroundColor = ConsoleColor.DarkCyan;
-            Console.Error.WriteLine($"  {time}  → {logEvent.Message[4..]}"); // '→' = "->"
+            error.WriteLine($"  {time}  → {logEvent.Message[4..]}"); // '→' = "->"
             return;
         }
 
@@ -339,7 +340,7 @@ static void WriteLogEvent(LogEvent logEvent)
                 : ConsoleColor.Red;
             string description = DescribeStatusWord(sw);
             string suffix = description.Length == 0 ? string.Empty : $"  ({description})";
-            Console.Error.WriteLine($"  {time}  ← {logEvent.Message[4..]}{suffix}"); // '←' = "<-"
+            error.WriteLine($"  {time}  ← {logEvent.Message[4..]}{suffix}"); // '←' = "<-"
             return;
         }
 
@@ -347,24 +348,24 @@ static void WriteLogEvent(LogEvent logEvent)
         {
             case LogLevel.Error:
                 Console.ForegroundColor = ConsoleColor.Red;
-                Console.Error.WriteLine($"  {time}  [{logEvent.Category}] ERROR: {logEvent.Message}");
+                error.WriteLine($"  {time}  [{logEvent.Category}] ERROR: {logEvent.Message}");
                 for (Exception? e = logEvent.Exception; e != null; e = e.InnerException)
                 {
-                    Console.Error.WriteLine($"  {time}      {(e == logEvent.Exception ? "->" : "caused by")} {e.GetType().Name}: {e.Message}");
+                    error.WriteLine($"  {time}      {(e == logEvent.Exception ? "->" : "caused by")} {e.GetType().Name}: {e.Message}");
                 }
                 break;
             case LogLevel.Warning:
                 Console.ForegroundColor = ConsoleColor.Yellow;
-                Console.Error.WriteLine($"  {time}  [{logEvent.Category}] WARN: {logEvent.Message}");
+                error.WriteLine($"  {time}  [{logEvent.Category}] WARN: {logEvent.Message}");
                 break;
             case LogLevel.Information:
                 Console.ForegroundColor = ConsoleColor.White;
-                Console.Error.WriteLine($"  {time}  [{logEvent.Category}] {logEvent.Message}");
+                error.WriteLine($"  {time}  [{logEvent.Category}] {logEvent.Message}");
                 break;
             case LogLevel.Debug:
             default:
                 Console.ForegroundColor = ConsoleColor.DarkGray;
-                Console.Error.WriteLine($"  {time}  [{logEvent.Category}] {logEvent.Message}");
+                error.WriteLine($"  {time}  [{logEvent.Category}] {logEvent.Message}");
                 break;
         }
     }
