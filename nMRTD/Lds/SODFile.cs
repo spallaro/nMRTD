@@ -178,9 +178,12 @@ public class SODFile : AbstractTaggedLDSFile
         {
             LdsSecurityObject ldsSecurityObject = GetLdsSecurityObject(_signedData);
             _ = ldsSecurityObject.DigestAlgorithmIdentifier;
-            _ = ldsSecurityObject.GetDatagroupHash();
+            foreach (DataGroupHash hash in ldsSecurityObject.GetDatagroupHash())
+            {
+                _ = hash.DataGroupNumber; // Decoded here: a number that is too large throws an ArithmeticException.
+            }
         }
-        catch (Exception e) when (e is InvalidOperationException or ArgumentException or InvalidCastException or NullReferenceException)
+        catch (Exception e) when (e is InvalidOperationException or ArgumentException or InvalidCastException or NullReferenceException or ArithmeticException)
         {
             throw new IOException("Could not read security object in signed data", e);
         }

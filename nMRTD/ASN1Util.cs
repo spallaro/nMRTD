@@ -167,6 +167,10 @@ public static class ASN1Util
         }
 
         byte[] octets = octetString.GetOctets();
+        if (octets.Length == 0)
+        {
+            throw new FormatException("Could not parse integer: no content");
+        }
         return new BigInteger(octets);
     }
 
@@ -178,6 +182,10 @@ public static class ASN1Util
                 return asn1Boolean.IsTrue;
             case Asn1OctetString octetString:
                 byte[] octets = octetString.GetOctets();
+                if (octets.Length == 0)
+                {
+                    throw new ArgumentException("Could not decode boolean: no content");
+                }
                 return (octets[0] & 0xFF) != 0x00;
             default:
                 throw new ArgumentException($"Could not decode boolean from {asn1Encodable}");

@@ -347,9 +347,15 @@ public class FaceImageRepresentationBlock : Block, ImageInfo
     private static Asn1Encodable EncodeImageRepresentation2DBlock(FaceImageRepresentation2DBlock? faceImageRepresentation2DBlock,
         ISO39794EncodingProfile profile)
     {
+        if (faceImageRepresentation2DBlock == null)
+        {
+            // Mandatory, but decoding accepts a block without it, as JMRTD does.
+            throw new InvalidOperationException("The representation block has no 2D image representation");
+        }
+
         var baseTaggedObjects = new Dictionary<int, Asn1Encodable>
         {
-            [0] = faceImageRepresentation2DBlock!.GetAsn1Object(profile),
+            [0] = faceImageRepresentation2DBlock.GetAsn1Object(profile),
         };
 
         var taggedObjects = new Dictionary<int, Asn1Encodable>

@@ -64,6 +64,13 @@ public abstract class AbstractTaggedLDSFile : AbstractLDSFile
             length = tlvIn.ReadLength();
             ReadContent(inputStream);
         }
+        catch (Exception e) when (e is KeyNotFoundException or IndexOutOfRangeException or NullReferenceException
+            or InvalidCastException or ArithmeticException)
+        {
+            // What the parsers throw, as those of JMRTD do, when a field is missing or is not what they expect. The
+            // content comes from the chip: a caller must not have to know them all.
+            throw new IOException($"Malformed content of the file with tag {tag:x}", e);
+        }
         finally
         {
             tlvIn.Dispose();
