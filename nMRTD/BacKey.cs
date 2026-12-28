@@ -73,8 +73,9 @@ public class BacKey : IBacKeySpec
     public string GetDateOfExpiry() => _dateOfExpiry;
 
     /// <summary>Returns a textual representation of this BAC key.</summary>
-    /// <returns>a textual representation of this BAC key</returns>
-    public override string ToString() => $"{_documentNumber}, {_dateOfBirth}, {_dateOfExpiry}";
+    /// <returns>only the name of the type: the values are the access key and personal data, and must not end up in a log
+    /// (JMRTD writes them)</returns>
+    public override string ToString() => nameof(BacKey);
 
     /// <summary>
     /// Computes the hash code of this BAC key. Document number, date of birth, and date of expiry (with

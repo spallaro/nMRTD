@@ -74,7 +74,7 @@ public class PaceKeySpec : IAccessKeySpec
 
     /// <summary>Returns the key bytes.</summary>
     /// <returns>the key bytes</returns>
-    public byte[] GetKey() => _key;
+    public byte[] GetKey() => (byte[])_key.Clone();
 
     public override int GetHashCode()
     {
@@ -102,7 +102,7 @@ public class PaceKeySpec : IAccessKeySpec
     }
 
     public override string ToString() =>
-        $"PACEKeySpec [key: {Hex.BytesToHexString(_key)}, keyReference: {KeyReferenceToString(KeyReference)}]";
+        $"PACEKeySpec [keyReference: {KeyReferenceToString(KeyReference)}]";
 
     /// <summary>Returns a textual representation of the given key reference parameter.</summary>
     /// <param name="keyReference">a key reference parameter</param>
