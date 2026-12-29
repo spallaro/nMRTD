@@ -672,7 +672,7 @@ covered by `--share`.
 ## Verbose mode (`--verbose`)
 
 Without `--verbose` the tool prints nothing besides the result, except for a notice on stderr when the
-reader takes more than 5 seconds to open the card or to give its answer. With it, stderr gets the progress of
+reader takes more than 15 seconds to open the card or to give its answer. With it, stderr gets the progress of
 each step and every APDU exchange (command and response, with the status word and its meaning) and
 protocol step logged by the library, color-coded: requests, successful responses, warnings and errors.
 For example:
@@ -724,8 +724,8 @@ without reflection).
 | Exit code `-21` or `-22` | Check the access key: the document number without check digit, dates as yyMMdd. |
 | Exit code `-21`, "the document refused MSE:Set AT" | The document does not take this kind of access key for PACE: some passports take only the MRZ, not a CAN. |
 | Exit code `-30` | The card lost the field or the session: remove the card, put it back, and run again. |
-| "No answer from the card for 5 seconds" | The card, the reader or its driver stopped. PC/SC has no time limit for a command, so the tool waits until the driver gives up (about a minute with some drivers), and then ends with `-30`. If it happens often, try the driver of the reader's manufacturer, another USB port and a steadier position of the document. |
-| "The reader has not opened the card for 5 seconds" | Another program, or the operating system itself, is waiting for an answer from the card. The tool goes on when that ends. |
+| "No answer from the card for 15 seconds" | The card, the reader or its driver stopped. PC/SC has no time limit for a command, so the tool waits until the driver gives up (about a minute with some drivers), and then ends with `-30`. If it happens often, try the driver of the reader's manufacturer, another USB port and a steadier position of the document. |
+| "The reader has not opened the card for 15 seconds" | Another program, or the operating system itself, is waiting for an answer from the card. The tool goes on when that ends. |
 | Exit code `-40` to `-45` | A security check failed: see `failedChecks`. |
 | Exit code `-48` | nMRTD cannot check an algorithm or a certificate of the document: see `digestAlgorithm` (`null` if unknown), `signatureAlgorithm`, `error` and `cscaDetail`. The document is not verified. |
 | Exit code `-49` or `-51` | The files on the chip are not those that EF.SOD lists: see `missing` and the data groups `not-in-sod`. |

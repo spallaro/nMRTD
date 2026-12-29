@@ -46,7 +46,7 @@ code it is based on.
 - **`PcscCardService.IsConnectionLost` is true for the communication errors of the reader** (`SCARD_E_COMM_DATA_LOST`,
   `SCARD_F_COMM_ERROR`). `ChipAuthentication` and `ActiveAuthentication` now throw for them, as they document. They
   returned `Failed`, as for the copy of a chip.
-- **CLI: a notice when the reader does not answer.** After 5 seconds without an answer, or without opening the card, a
+- **CLI: a notice when the reader does not answer.** After 15 seconds without an answer, or without opening the card, a
   line on stderr says so, also without `--verbose`: the tool seemed to hang until the driver of the reader gave up.
 - **CLI: text from the chip cannot change the look of the result.** Control characters, for example in the name of a
   certificate, are written as `\uXXXX` in the text output and in the `--verbose` trace: they could add false lines or

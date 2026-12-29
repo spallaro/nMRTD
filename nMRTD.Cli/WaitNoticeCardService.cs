@@ -24,8 +24,9 @@ namespace nMRTD.Cli;
 /// <param name="delay">how long a call can take without a notice</param>
 public sealed class WaitNoticeCardService(CardService service, TextWriter output, TimeSpan delay) : CardService
 {
-    /// <summary>Longer than any command of a document that works.</summary>
-    public static readonly TimeSpan DefaultDelay = TimeSpan.FromSeconds(5);
+    /// <summary>Longer than the key agreement of a slow chip: an Italian identity card takes 7 seconds for the one of PACE
+    /// with a 2048-bit Diffie-Hellman group.</summary>
+    public static readonly TimeSpan DefaultDelay = TimeSpan.FromSeconds(15);
 
     private string OpenNotice => $"The reader has not opened the card for {delay.TotalSeconds:0} seconds: another program "
         + "may be waiting for an answer from it. Still waiting...";
