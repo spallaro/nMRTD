@@ -40,7 +40,11 @@ code it is based on.
   signer info. It was always reported as invalid. An EF.SOD whose signer info has an unknown digest algorithm is now
   `NotVerifiable` (exit code `-48`) instead of invalid (`-41`).
 - **CLI: a card that does not answer while EF.CardAccess is read** ends with exit code `-30`, and is no longer reported
-  as a document without PACE (`-20`) or read with BAC.
+  as a document without PACE (`-20`) or read with BAC. The same goes for a card that stops answering in the middle of
+  EF.CardAccess or EF.SOD: it was an unexpected error (`-31`).
+- **`PcscCardService.IsConnectionLost` is true for the communication errors of the reader** (`SCARD_E_COMM_DATA_LOST`,
+  `SCARD_F_COMM_ERROR`). `ChipAuthentication` and `ActiveAuthentication` now throw for them, as they document. They
+  returned `Failed`, as for the copy of a chip.
 - **CLI: text from the chip cannot change the look of the result.** Control characters, for example in the name of a
   certificate, are written as `\uXXXX` in the text output and in the `--verbose` trace: they could add false lines or
   hide the true ones. In the XML, a character that XML does not allow no longer stops the tool.

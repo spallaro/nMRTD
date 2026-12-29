@@ -459,6 +459,66 @@ public sealed class DocumentReaderTests
         Assert.Contains("has been reset", failure.Message);
     }
 
+    /// <summary>A reader that gets no more answers from the chip, from the first command that meets a condition.</summary>
+    private sealed class SilentCardService(CardService chip, Func<CommandApdu, bool> isLast) : CardService
+    {
+        private bool _silent;
+        public override bool IsOpen => chip.IsOpen;
+        public override void Open() => chip.Open();
+        public override void Close() => chip.Close();
+        public override byte[] GetAtr() => chip.GetAtr();
+        public override bool IsConnectionLost(Exception exception) => _silent;
+        public override ResponseApdu Transmit(CommandApdu commandApdu)
+        {
+            _silent |= isLast(commandApdu);
+            return _silent ? throw new CardServiceException("no answer from the card") : chip.Transmit(commandApdu);
+        }
+    }
+
+    /// <summary>Runs the tool with a chip that stops answering at the second READ BINARY of a file: the first one has the
+    /// short file identifier, or offset 0 in the master file.</summary>
+    private static (Exception? Error, ReadReport Report, string Log) RunUntilSilentIn(SimulatedChip chip, int firstP1)
+    {
+        bool started = false;
+        var service = new PassportService(new SilentCardService(chip, apdu =>
+            {
+                bool isLast = started && apdu.Ins == Iso7816.InsReadBinary;
+                started |= apdu.Ins == Iso7816.InsReadBinary && apdu.P1 == firstP1;
+                return isLast;
+            }), PassportService.NormalMaxTransceiveLength, PassportService.DefaultMaxBlocksize, isSfiEnabled: true, shouldCheckMac: true);
+        service.Open();
+        var log = new StringWriter();
+        var reader = new DocumentReader(service, log);
+        Exception? error = Record.Exception(() => reader.Read(Mrz, AccessMode.Auto, false));
+        return (error, reader.Report, log.ToString());
+    }
+
+    /// <summary>It was an unexpected error (-31) when the start of the file had been read.</summary>
+    [Theory]
+    [InlineData(0x00, "EF.CardAccess")]
+    [InlineData(0x81, "DG1")]
+    [InlineData(0x9D, "EF.SOD")]
+    public void NoAnswerInTheMiddleOfAFileIsACommunicationError(int firstP1, string file)
+    {
+        (Exception? error, _, _) = RunUntilSilentIn(WithPace().Build(), firstP1);
+
+        var failure = Assert.IsType<ReadFailure>(error);
+        Assert.Equal(ExitCodes.CommunicationError, failure.ExitCode);
+        Assert.StartsWith(file + " could not be read", failure.Message);
+        Assert.Contains("no answer from the card", failure.Message);
+    }
+
+    /// <summary>EF.COM only gives the LDS version: the checks already made stay in the result.</summary>
+    [Fact]
+    public void NoAnswerInTheMiddleOfEfComKeepsTheResult()
+    {
+        (Exception? error, ReadReport report, string log) = RunUntilSilentIn(new SimulatedDocument().Build(), 0x9E);
+
+        Assert.Null(error);
+        Assert.Equal("valid", report.PassiveAuthentication.Signature);
+        Assert.Contains("EF.COM could not be read", log);
+    }
+
     /// <summary>A data group whose read failed is not reported as not present, in any format: whether the document has
     /// it is not known.</summary>
     [Fact]

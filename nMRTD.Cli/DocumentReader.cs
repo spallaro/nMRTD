@@ -112,7 +112,7 @@ public sealed class DocumentReader
             }
             catch (CardServiceException e)
             {
-                throw new ReadFailure(ExitCodes.CommunicationError, $"EF.SOD could not be read: {e.Message}", e);
+                throw new ReadFailure(ExitCodes.CommunicationError, $"EF.SOD could not be read: {Describe(e)}", e);
             }
             SODFile? sodFile = null;
             try
@@ -154,7 +154,7 @@ public sealed class DocumentReader
             }
             catch (CardServiceException e)
             {
-                _out.WriteLine($"EF.COM could not be read ({e.Message}).");
+                _out.WriteLine($"EF.COM could not be read ({Describe(e)}).");
             }
         }
 
@@ -435,11 +435,20 @@ public sealed class DocumentReader
         return string.Join(": ", parts.Distinct());
     }
 
+    /// <exception cref="CardServiceException">if the file cannot be read; without a status word if the read fails after
+    /// the start of the file, because the file is then not absent</exception>
     private static byte[] ReadFileBytes(PassportService passportService, short fid)
     {
         using Stream stream = passportService.GetInputStream(fid, PassportService.DefaultMaxBlocksize);
         using var buffer = new MemoryStream();
-        stream.CopyTo(buffer);
+        try
+        {
+            stream.CopyTo(buffer);
+        }
+        catch (IOException e)
+        {
+            throw new CardServiceException(e.Message, e);
+        }
         return buffer.ToArray();
     }
 
