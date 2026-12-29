@@ -304,7 +304,7 @@ original. See `chipAuthentication`, `activeAuthentication` and `paceChipAuthenti
 | `-20` | PACE is not available: `--pace` or a CAN on a document without PACE. |
 | `-21` | PACE failed (wrong access key, the chip rejected it, or explicit domain parameters that are not accepted). |
 | `-22` | BAC failed (wrong access key, or the chip rejected it). |
-| `-30` | Card communication error while reading (card removed, chip error). |
+| `-30` | Card communication error, also during PACE or BAC (card removed, no answer, chip error). |
 | `-31` | Unexpected error (for example a malformed file). |
 | `-40` | A data group hash does not match EF.SOD. |
 | `-41` | The EF.SOD signature is invalid. |

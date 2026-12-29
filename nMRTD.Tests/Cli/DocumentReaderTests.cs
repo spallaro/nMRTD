@@ -480,12 +480,17 @@ public sealed class DocumentReaderTests
     private static (Exception? Error, ReadReport Report, string Log) RunUntilSilentIn(SimulatedChip chip, int firstP1)
     {
         bool started = false;
-        var service = new PassportService(new SilentCardService(chip, apdu =>
+        return RunUntilSilent(chip, apdu =>
             {
                 bool isLast = started && apdu.Ins == Iso7816.InsReadBinary;
                 started |= apdu.Ins == Iso7816.InsReadBinary && apdu.P1 == firstP1;
                 return isLast;
-            }), PassportService.NormalMaxTransceiveLength, PassportService.DefaultMaxBlocksize, isSfiEnabled: true, shouldCheckMac: true);
+            });
+    }
+
+    private static (Exception? Error, ReadReport Report, string Log) RunUntilSilent(SimulatedChip chip, Func<CommandApdu, bool> isLast)
+    {
+        var service = new PassportService(new SilentCardService(chip, isLast), PassportService.NormalMaxTransceiveLength, PassportService.DefaultMaxBlocksize, isSfiEnabled: true, shouldCheckMac: true);
         service.Open();
         var log = new StringWriter();
         var reader = new DocumentReader(service, log);
@@ -506,6 +511,22 @@ public sealed class DocumentReaderTests
         Assert.Equal(ExitCodes.CommunicationError, failure.ExitCode);
         Assert.StartsWith(file + " could not be read", failure.Message);
         Assert.Contains("no answer from the card", failure.Message);
+    }
+
+    /// <summary>It was a failed PACE or BAC, with the advice to check the access key.</summary>
+    [Theory]
+    [InlineData(true, 0x86, "PACE")] // GENERAL AUTHENTICATE
+    [InlineData(true, 0x22, "PACE")] // MSE:Set AT
+    [InlineData(false, 0x82, "BAC")] // EXTERNAL AUTHENTICATE
+    public void NoAnswerDuringAccessControlIsACommunicationError(bool pace, int instruction, string protocol)
+    {
+        (Exception? error, _, _) = RunUntilSilent((pace ? WithPace() : new SimulatedDocument()).Build(), apdu => apdu.Ins == instruction);
+
+        var failure = Assert.IsType<ReadFailure>(error);
+        Assert.Equal(ExitCodes.CommunicationError, failure.ExitCode);
+        Assert.StartsWith(protocol + " was interrupted", failure.Message);
+        Assert.Contains("no answer from the card", failure.Message);
+        Assert.DoesNotContain("access key", failure.Message);
     }
 
     /// <summary>EF.COM only gives the LDS version: the checks already made stay in the result.</summary>

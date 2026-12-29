@@ -223,7 +223,7 @@ public sealed class DocumentReader
         }
         catch (CardServiceException e)
         {
-            throw new ReadFailure(ExitCodes.BacFailed, $"BAC failed (check the MRZ access key): {e.Message}", e);
+            throw AccessFailure("BAC", ExitCodes.BacFailed, $"BAC failed (check the MRZ access key): {e.Message}", e);
         }
         report.AccessProtocol = "BAC";
         _out.WriteLine("BAC completed.");
@@ -309,7 +309,7 @@ public sealed class DocumentReader
         }
         catch (CardServiceException e)
         {
-            throw new ReadFailure(ExitCodes.PaceFailed, DescribePaceFailure(e), e);
+            throw AccessFailure("PACE", ExitCodes.PaceFailed, DescribePaceFailure(e), e);
         }
         if (pace is PACECAMResult)
         {
@@ -321,7 +321,7 @@ public sealed class DocumentReader
         }
         catch (CardServiceException e)
         {
-            throw new ReadFailure(ExitCodes.PaceFailed, DescribePaceFailure(e), e);
+            throw AccessFailure("PACE", ExitCodes.PaceFailed, DescribePaceFailure(e), e);
         }
         report.AccessProtocol = "PACE";
         report.PaceProtocol = paceInfo.GetObjectIdentifier();
@@ -400,6 +400,12 @@ public sealed class DocumentReader
         RevocationStatus.NoCrl => "no-crl",
         _ => "crl-invalid",
     };
+
+    /// <summary>The failure of PACE or BAC. Without an answer from the card it says nothing about the access key.</summary>
+    private ReadFailure AccessFailure(string protocol, int exitCode, string message, CardServiceException e) =>
+        passportService.IsConnectionLost(e)
+            ? new ReadFailure(ExitCodes.CommunicationError, $"{protocol} was interrupted, the card does not answer: {Describe(e)}", e)
+            : new ReadFailure(exitCode, message, e);
 
     /// <summary>Why PACE failed, from the step and the status word of the chip: a refused MSE:Set AT usually means
     /// that the document does not take this kind of access key (for instance a CAN), a refused or wrong token in the

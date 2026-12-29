@@ -41,7 +41,8 @@ code it is based on.
   `NotVerifiable` (exit code `-48`) instead of invalid (`-41`).
 - **CLI: a card that does not answer while EF.CardAccess is read** ends with exit code `-30`, and is no longer reported
   as a document without PACE (`-20`) or read with BAC. The same goes for a card that stops answering in the middle of
-  EF.CardAccess or EF.SOD: it was an unexpected error (`-31`).
+  EF.CardAccess or EF.SOD, which was an unexpected error (`-31`), and during PACE or BAC, which was a failed access
+  control (`-21`, `-22`) with the advice to check the access key.
 - **`PcscCardService.IsConnectionLost` is true for the communication errors of the reader** (`SCARD_E_COMM_DATA_LOST`,
   `SCARD_F_COMM_ERROR`). `ChipAuthentication` and `ActiveAuthentication` now throw for them, as they document. They
   returned `Failed`, as for the copy of a chip.
