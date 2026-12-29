@@ -196,6 +196,9 @@ public sealed class PcscCardService : CardService
                     SCardError.ReaderUnavailable => true,
                     SCardError.NoService => true,
                     SCardError.Shutdown => true,
+                    // The reader got no answer from the card, and the card may be in any state.
+                    SCardError.CommunicationError => true,
+                    SCardError.CommunicationDataLost => true,
                     SCardError.InvalidHandle => true,
                     _ => false,
                 };
