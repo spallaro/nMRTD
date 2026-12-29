@@ -266,10 +266,11 @@ public static class PcscReaders
 
                 if (pass == 0)
                 {
-                    // Nothing yet: wait for a change from the state just read.
+                    // Nothing yet: wait for a change from the state just read. Its high word counts the events of the
+                    // reader: without it the state would look changed, and the call would return at once.
                     foreach (SCardReaderState state in states)
                     {
-                        state.CurrentState = state.EventState & ~SCRState.Changed;
+                        state.CurrentStateValue = new IntPtr(state.EventStateValue.ToInt64() & ~(long)SCRState.Changed);
                     }
                     rc = context.GetStatusChange((IntPtr)(int)pollInterval.TotalMilliseconds, states);
                 }

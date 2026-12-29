@@ -24,6 +24,12 @@ code it is based on.
 - **CLI: the document is read with exclusive access.** If another program is using it, the tool says so on stderr and
   tries again until it is free. A program that never releases it has to be closed, or use `--shared`.
 
+### Fixed
+
+- **`PcscReaders.WaitForCard`, `WaitForCardMatching` and `WaitForRemoval` no longer ask the smart card service
+  continuously while they wait.** The service took each request for a change and answered at once, instead of after
+  half a second.
+
 ## 0.14.0 (2026-12-29)
 
 Based on JMRTD 0.8.12-SNAPSHOT (`5222fa15`) and SCUBA 0.1.2, as 0.13.0.

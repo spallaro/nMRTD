@@ -54,6 +54,30 @@ public class PcscReadersFakeContextTest
         Assert.Equal(SCRState.Empty, pcsc.LastCurrentStates["R1"]);
     }
 
+    /// <summary>Without the count of the events the service reports a change at once, and the wait never sleeps.</summary>
+    [Fact]
+    public void waitForCard_givesBackTheCountOfTheEvents()
+    {
+        const int Empty = 0x000E0010;
+        var pcsc = new FakePcsc
+        {
+            Readers = _ => ["R1"],
+            StatusChange = (call, states) =>
+            {
+                if (call == 0)
+                {
+                    states[0].EventStateValue = (IntPtr)(Empty | (int)SCRState.Changed);
+                    return SCardError.Success;
+                }
+                Assert.Equal((IntPtr)Empty, states[0].CurrentStateValue);
+                return Set(states, "R1", Present);
+            },
+        };
+
+        Assert.Equal("R1", Wait(pcsc));
+        Assert.Equal(2, pcsc.StatusChangeCalls);
+    }
+
     [Fact]
     public void waitForCard_timeout_listsTheReadersAgain()
     {
