@@ -137,12 +137,12 @@ public static class PcscReaders
             if (readers.Length == 0)
             {
                 Report(ReaderWaitState.NoReader);
-                Pause(cancellationToken);
+                Pause(PollInterval, cancellationToken);
                 continue;
             }
 
             Report(ReaderWaitState.WaitingForCard);
-            string? found = WaitForChange(contextFactory, readers, IsCardReady, cancellationToken);
+            string? found = WaitForChange(contextFactory, readers, FirstReader(IsCardReady), PollInterval, cancellationToken);
             if (found is not null)
             {
                 return found;
@@ -162,7 +162,12 @@ public static class PcscReaders
 
     /// <summary><see cref="WaitForRemoval(string, CancellationToken)"/> with the given PC/SC context factory (for
     /// tests).</summary>
-    internal static void WaitForRemoval(IContextFactory contextFactory, string readerName, CancellationToken cancellationToken)
+    internal static void WaitForRemoval(IContextFactory contextFactory, string readerName, CancellationToken cancellationToken) =>
+        WaitForRemoval(contextFactory, readerName, PollInterval, cancellationToken);
+
+    /// <summary>The same with another poll interval.</summary>
+    internal static void WaitForRemoval(
+        IContextFactory contextFactory, string readerName, TimeSpan pollInterval, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(readerName);
         while (true)
@@ -172,7 +177,7 @@ public static class PcscReaders
             {
                 return;
             }
-            if (WaitForChange(contextFactory, [readerName], state => !state.HasFlag(SCRState.Present), cancellationToken) is not null)
+            if (WaitForChange(contextFactory, [readerName], FirstReader(state => !state.HasFlag(SCRState.Present)), pollInterval, cancellationToken) is not null)
             {
                 return;
             }
@@ -180,20 +185,29 @@ public static class PcscReaders
     }
 
     /// <summary>The connected readers to watch: all, or those the filter chooses.</summary>
-    private static string[] Watched(IContextFactory contextFactory, Func<string, bool>? readerFilter) =>
+    internal static string[] Watched(IContextFactory contextFactory, Func<string, bool>? readerFilter) =>
         readerFilter is null ? [.. List(contextFactory)] : [.. List(contextFactory).Where(readerFilter)];
 
     /// <summary>A card is on the reader and answered the reset; not muted, not held exclusively by another program.</summary>
     private static bool IsCardReady(SCRState state) =>
         state.HasFlag(SCRState.Present) && !state.HasFlag(SCRState.Mute) && !state.HasFlag(SCRState.Exclusive);
 
+    /// <summary>Chooses the first reader whose state satisfies the condition.</summary>
+    private static Func<SCardReaderState[], string?> FirstReader(Func<SCRState, bool> condition) =>
+        states => states.FirstOrDefault(state => condition(state.EventState))?.ReaderName;
+
     /// <summary>
-    /// Looks at the readers now and then waits for one change, at most <see cref="PollInterval"/>. Returns the first
-    /// reader whose state satisfies <paramref name="condition"/>, or <see langword="null"/> if none does (timeout, or
-    /// the readers changed: the caller lists them again).
+    /// Looks at the readers now and then waits for one change, at most <paramref name="pollInterval"/>. Returns what
+    /// <paramref name="choose"/> finds in their states, or <see langword="null"/> if it finds nothing (timeout, or the
+    /// readers changed: the caller lists them again).
     /// </summary>
-    private static string? WaitForChange(
-        IContextFactory contextFactory, string[] readers, Func<SCRState, bool> condition, CancellationToken cancellationToken)
+    internal static T? WaitForChange<T>(
+        IContextFactory contextFactory,
+        string[] readers,
+        Func<SCardReaderState[], T?> choose,
+        TimeSpan pollInterval,
+        CancellationToken cancellationToken)
+        where T : class
     {
         ISCardContext context;
         try
@@ -202,7 +216,7 @@ public static class PcscReaders
         }
         catch (PCSCException ex) when (IsNoReader(ex.SCardError))
         {
-            Pause(cancellationToken);
+            Pause(pollInterval, cancellationToken);
             return null;
         }
         catch (PCSCException ex)
@@ -241,16 +255,13 @@ public static class PcscReaders
                 {
                     // Cancelled, a reader gone, the service stopping: the caller lists the readers again, after a
                     // pause so that an error that persists doesn't become a busy loop.
-                    Pause(cancellationToken);
+                    Pause(pollInterval, cancellationToken);
                     return null;
                 }
 
-                foreach (SCardReaderState state in states)
+                if (choose(states) is T chosen)
                 {
-                    if (condition(state.EventState))
-                    {
-                        return state.ReaderName;
-                    }
+                    return chosen;
                 }
 
                 if (pass == 0)
@@ -260,7 +271,7 @@ public static class PcscReaders
                     {
                         state.CurrentState = state.EventState & ~SCRState.Changed;
                     }
-                    rc = context.GetStatusChange((IntPtr)(int)PollInterval.TotalMilliseconds, states);
+                    rc = context.GetStatusChange((IntPtr)(int)pollInterval.TotalMilliseconds, states);
                 }
             }
             return null;
@@ -275,16 +286,16 @@ public static class PcscReaders
         }
     }
 
-    /// <summary>Waits <see cref="PollInterval"/>, or less if the wait is cancelled.</summary>
-    private static void Pause(CancellationToken cancellationToken)
+    /// <summary>Waits the interval, or less if the wait is cancelled.</summary>
+    internal static void Pause(TimeSpan interval, CancellationToken cancellationToken)
     {
-        if (cancellationToken.WaitHandle.WaitOne(PollInterval))
+        if (cancellationToken.WaitHandle.WaitOne(interval))
         {
             cancellationToken.ThrowIfCancellationRequested();
         }
     }
 
-    private static bool IsNoReader(SCardError error) =>
+    internal static bool IsNoReader(SCardError error) =>
         error is SCardError.NoService or SCardError.ServiceStopped or SCardError.NoReadersAvailable
             or SCardError.UnknownReader or SCardError.ReaderUnavailable;
 }

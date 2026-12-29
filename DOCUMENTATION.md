@@ -46,7 +46,13 @@ CardService                        open, transmit an APDU, close
 ```
 
 `PassportService` is a `CardService` that wraps another one, normally a `PcscCardService`. It knows
-nothing of PC/SC: only `PcscCardService` and `PcscReaders` use the PCSC package.
+nothing of PC/SC: only `PcscCardService`, `PcscReaders` and `PcscDocumentReader` use the PCSC package.
+
+`PcscDocumentReader`, not part of JMRTD, is built on them. It joins the wait for a document to the connection, because
+the document can go away, or another program can take it, between the two. `PcscDocumentConnector` tries again until it
+connects; an error that waiting cannot solve ends the reading. Only the connection is tried again, never PACE or BAC.
+`PcscDocumentSession.ReadFiles` opens every file first, for the total length: `DefaultFileSystem` keeps the bytes read
+for the length, so they are not read twice.
 
 For each protocol there is a class with the steps (`PaceProtocol`) and a class that builds the APDUs
 (`PACEAPDUSender`), joined by an interface:

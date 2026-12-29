@@ -19,19 +19,21 @@ namespace nMRTD.SmartCards;
 /// <summary>
 /// New concrete <see cref="CardService"/> implementation (no JMRTD/scuba Java source to mirror) that
 /// provides cross-platform (Windows/Linux/macOS) PC/SC smart-card access via the <c>PCSC</c> NuGet
-/// package. Keeps this project's references to <c>PCSC.*</c> confined to this file and
-/// <see cref="PcscReaders"/>, per the porting convention that the rest of the library only ever sees the
+/// package. Keeps this project's references to <c>PCSC.*</c> confined to this file, <see cref="PcscReaders"/> and
+/// the connection part of <see cref="PcscDocumentReader"/>, per the porting convention that the rest of the library only ever sees the
 /// <see cref="CardService"/> abstraction.
 ///
 /// Deliberately minimal: a synchronous establish-context -&gt; connect -&gt; transmit -&gt; disconnect flow.
 /// To wait for a reader and a document before opening, and for its removal afterwards, use
-/// <see cref="PcscReaders"/>. T=0 GET RESPONSE chaining is left as call sites' responsibility (the
+/// <see cref="PcscReaders"/>, or <see cref="PcscDocumentReader"/> for the whole reading. T=0 GET RESPONSE chaining is left as call sites' responsibility (the
 /// higher <c>nMRTD</c> protocol layer already needs to handle GET RESPONSE chaining regardless of
 /// transport, since JMRTD's own APDU senders do), not implemented as a transport-level feature here.
 /// </summary>
 public sealed class PcscCardService : CardService
 {
     private readonly string? _readerName;
+    private readonly bool _isExclusive;
+    private readonly IContextFactory _contextFactory;
 
     private ISCardContext? _context;
     private ICardReader? _reader;
@@ -46,8 +48,30 @@ public sealed class PcscCardService : CardService
     /// enumerate available readers up front.
     /// </param>
     public PcscCardService(string? readerName = null)
+        : this(readerName, isExclusive: false)
+    {
+    }
+
+    /// <summary>Creates a card service that can keep the other programs away from the card.</summary>
+    /// <param name="readerName">
+    /// The PC/SC reader name to connect to, or <see langword="null"/> to use the first reader reported by the PC/SC
+    /// resource manager at <see cref="Open"/> time.
+    /// </param>
+    /// <param name="isExclusive">
+    /// Whether no other program can use the card from <see cref="Open"/> to <see cref="Close"/>. <see cref="Open"/> fails
+    /// if another program is connected to the card: <see cref="PcscDocumentReader"/> tries again until it is free.
+    /// </param>
+    public PcscCardService(string? readerName, bool isExclusive)
+        : this(readerName, isExclusive, ContextFactory.Instance)
+    {
+    }
+
+    /// <summary>The same with the given PC/SC context factory (for tests).</summary>
+    internal PcscCardService(string? readerName, bool isExclusive, IContextFactory contextFactory)
     {
         _readerName = readerName;
+        _isExclusive = isExclusive;
+        _contextFactory = contextFactory;
         _getData = new ContactlessGetData(GetAtr, TransmitToReader);
     }
 
@@ -76,11 +100,12 @@ public sealed class PcscCardService : CardService
 
         try
         {
-            _context = ContextFactory.Instance.Establish(SCardScope.System);
+            _context = _contextFactory.Establish(SCardScope.System);
             string readerName = _readerName ?? SelectFirstReader(_context);
             // SCardProtocol.Any: accept whatever protocol (T=0 or T=1) the reader negotiates --
             // contactless readers commonly report T=1, but this should not be hardcoded.
-            _reader = _context.ConnectReader(readerName, SCardShareMode.Shared, SCardProtocol.Any);
+            _reader = _context.ConnectReader(
+                readerName, _isExclusive ? SCardShareMode.Exclusive : SCardShareMode.Shared, SCardProtocol.Any);
             _getData.Reset();
         }
         catch (PCSCException ex)

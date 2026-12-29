@@ -82,6 +82,31 @@ them in place of 4.6.2 and 4.7.2. The command-line tool targets .NET 6/8/10 only
 
 ### Reading a document with BAC
 
+`PcscDocumentReader` waits for a document, keeps the other programs away from it while it is read, and says what
+it is doing:
+
+```csharp
+using nMRTD;
+using nMRTD.Lds.Icao;
+
+var reader = new PcscDocumentReader(new PcscDocumentReaderOptions { AccessTimeout = TimeSpan.FromSeconds(30) });
+reader.StateChanged += status => Console.WriteLine(status.State); // WaitingForDocument, InUse, DocumentDetected, Reading...
+reader.Progress += progress => Console.WriteLine($"{progress.CurrentBytes} of {progress.TotalBytes} bytes");
+
+var files = reader.Read(session =>
+{
+    // Authenticate with Basic Access Control, keyed from the printed MRZ (dates as yyMMdd).
+    session.Service.SendSelectApplet(false);
+    session.Service.DoBAC(new BacKey("L898902C3", "740812", "120415"));
+    return session.ReadFiles(PassportService.EF_DG1, PassportService.EF_DG2);
+});
+
+var mrz = new DG1File(new MemoryStream(files[PassportService.EF_DG1])).GetMRZInfo();
+Console.WriteLine($"Document number: {mrz.GetDocumentNumber()}");
+```
+
+The same one step at a time, with the classes under it:
+
 ```csharp
 using nMRTD;
 using nMRTD.Lds.Icao;

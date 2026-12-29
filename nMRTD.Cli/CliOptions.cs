@@ -43,6 +43,9 @@ public sealed class CliOptions
     /// <summary>Wait for a reader and a document instead of failing when there is none (<c>--wait</c>).</summary>
     public bool Wait { get; private set; }
 
+    /// <summary>Let other programs use the document during the reading (<c>--shared</c>).</summary>
+    public bool Shared { get; private set; }
+
     public string? CscaPath { get; private set; }
 
     public bool SkipPassiveAuthentication { get; private set; }
@@ -134,6 +137,9 @@ public sealed class CliOptions
                         break;
                     case "--wait":
                         options.Wait = true;
+                        break;
+                    case "--shared":
+                        options.Shared = true;
                         break;
                     case "--csca":
                         options.CscaPath = Value();

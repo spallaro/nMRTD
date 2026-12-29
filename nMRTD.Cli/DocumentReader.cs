@@ -74,6 +74,9 @@ public sealed class DocumentReader
     /// checked against a trust anchor.</summary>
     public CscaTrustStore? TrustStore { get; init; }
 
+    /// <summary>Reads a file completely, or <see langword="null"/> to read it from the passport service.</summary>
+    public Func<short, byte[]>? FileReader { get; init; }
+
     /// <summary>
     /// Authenticates, reads the data groups, checks Passive Authentication (unless
     /// <paramref name="skipPassiveAuthentication"/>) and performs Chip and Active Authentication.
@@ -108,7 +111,7 @@ public sealed class DocumentReader
             byte[] sodBytes;
             try
             {
-                sodBytes = ReadFileBytes(passportService, PassportService.EF_SOD);
+                sodBytes = ReadFileBytes(PassportService.EF_SOD);
             }
             catch (CardServiceException e)
             {
@@ -150,7 +153,7 @@ public sealed class DocumentReader
         {
             try
             {
-                DescribeCom(ReadFileBytes(passportService, PassportService.EF_COM));
+                DescribeCom(ReadFileBytes(PassportService.EF_COM));
             }
             catch (CardServiceException e)
             {
@@ -238,7 +241,7 @@ public sealed class DocumentReader
         byte[] cardAccessBytes;
         try
         {
-            cardAccessBytes = ReadFileBytes(passportService, PassportService.EF_CARD_ACCESS);
+            cardAccessBytes = ReadFileBytes(PassportService.EF_CARD_ACCESS);
         }
         catch (CardServiceException e) when (IsErrorStatusWord(e))
         {
@@ -443,18 +446,23 @@ public sealed class DocumentReader
 
     /// <exception cref="CardServiceException">if the file cannot be read; without a status word if the read fails after
     /// the start of the file, because the file is then not absent</exception>
-    private static byte[] ReadFileBytes(PassportService passportService, short fid)
+    private byte[] ReadFileBytes(short fid)
     {
-        using Stream stream = passportService.GetInputStream(fid, PassportService.DefaultMaxBlocksize);
-        using var buffer = new MemoryStream();
         try
         {
-            stream.CopyTo(buffer);
+            return FileReader is null ? ReadFromService(fid) : FileReader(fid);
         }
         catch (IOException e)
         {
             throw new CardServiceException(e.Message, e);
         }
+    }
+
+    private byte[] ReadFromService(short fid)
+    {
+        using Stream stream = passportService.GetInputStream(fid, PassportService.DefaultMaxBlocksize);
+        using var buffer = new MemoryStream();
+        stream.CopyTo(buffer);
         return buffer.ToArray();
     }
 
@@ -492,7 +500,7 @@ public sealed class DocumentReader
             byte[] bytes;
             try
             {
-                bytes = ReadFileBytes(passportService, fid);
+                bytes = ReadFileBytes(fid);
             }
             catch (CardServiceException e) when (IsErrorStatusWord(e))
             {
@@ -799,7 +807,7 @@ public sealed class DocumentReader
             error = result.Error;
             if (result.Status == ChipProofStatus.Succeeded)
             {
-                byte[] comBytes = ReadFileBytes(passportService, PassportService.EF_COM);
+                byte[] comBytes = ReadFileBytes(PassportService.EF_COM);
                 report.ChipAuthentication.Status = "succeeded";
                 _out.WriteLine(
                     $"Chip Authentication succeeded: EF.COM ({comBytes.Length} bytes) was read with the new "

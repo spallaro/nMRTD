@@ -3,6 +3,27 @@
 nMRTD has its own version numbers, independent of JMRTD's; each release says which JMRTD and SCUBA
 code it is based on.
 
+## Unreleased
+
+### Added
+
+- **`PcscDocumentReader`: the whole reading of a document with a PC/SC reader.** It waits for a document, connects to
+  it, reads it and releases it, and `WaitForRemoval` prepares for the next one. The existing classes do not change:
+  - no other program can use the document while it is read. If one is using it, the connection is tried again until it
+    succeeds, and a document taken away meanwhile is waited for again;
+  - `StateChanged` says what is happening: no reader, waiting for the document, not responding, in use by another
+    program, detected, reading, completed or failed, with the error;
+  - `ReadFiles` reads several files, and `Progress` gives the current and the total bytes of each file and of all;
+  - `PcscDocumentReaderOptions` has the choice of the reader, the intervals, the time limits, shared access and the
+    parameters of `PassportService`. All have a default.
+- **`PcscCardService(readerName, isExclusive)`**, for exclusive access without `PcscDocumentReader`.
+- **CLI: `--shared`**, for the shared access of the earlier versions.
+
+### Changed
+
+- **CLI: the document is read with exclusive access.** If another program is using it, the tool says so on stderr and
+  tries again until it is free. A program that never releases it has to be closed, or use `--shared`.
+
 ## 0.14.0 (2026-12-29)
 
 Based on JMRTD 0.8.12-SNAPSHOT (`5222fa15`) and SCUBA 0.1.2, as 0.13.0.

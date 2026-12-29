@@ -68,42 +68,8 @@ static int Run(string[] args)
         log.WriteLine($"Loaded {trustStore.Certificates.Count} trusted CSCA certificate(s) and {trustStore.Crls.Count} certificate revocation list(s) from {options.CscaPath}.");
     }
 
-    string readerName;
-    if (options.Wait)
-    {
-        // Wait for a reader and a document; the messages go to stderr, as stdout carries the result alone.
-        using var cancellation = new CancellationTokenSource();
-        ConsoleCancelEventHandler onCancel = (_, e) =>
-        {
-            // Let the wait end cleanly instead of killing the process in the middle of a PC/SC call.
-            e.Cancel = true;
-            cancellation.Cancel();
-        };
-        Console.CancelKeyPress += onCancel;
-        try
-        {
-            readerName = PcscReaders.WaitForCard(options.Reader, state => Console.Error.WriteLine(state switch
-            {
-                ReaderWaitState.NoReader => options.Reader is null
-                    ? "Waiting for a PC/SC reader to be connected... (Ctrl+C to stop)"
-                    : $"Waiting for the reader \"{options.Reader}\" to be connected... (Ctrl+C to stop)",
-                _ => "Place the document on the reader... (Ctrl+C to stop)",
-            }), cancellation.Token);
-        }
-        catch (OperationCanceledException)
-        {
-            return Fail(options, ExitCodes.WaitCancelled, "The wait for the document was stopped.");
-        }
-        catch (CardServiceException e)
-        {
-            return Fail(options, ExitCodes.ReaderNotFound, e.Message);
-        }
-        finally
-        {
-            Console.CancelKeyPress -= onCancel;
-        }
-    }
-    else
+    string? readerName = options.Reader;
+    if (!options.Wait)
     {
         // Find the reader first, to tell "no reader" from "no card".
         string[] readers;
@@ -123,57 +89,127 @@ static int Run(string[] args)
         {
             return Fail(options, ExitCodes.ReaderNotFound, $"Reader \"{options.Reader}\" not found (see --list-readers).");
         }
-        readerName = options.Reader ?? readers[0];
+        readerName ??= readers[0];
     }
 
-    var passportService = new PassportService(
-        new WaitNoticeCardService(new PcscCardService(readerName), Console.Error, WaitNoticeCardService.DefaultDelay),
-        PassportService.NormalMaxTransceiveLength,
-        PassportService.DefaultMaxBlocksize,
-        isSfiEnabled: true,
-        shouldCheckMac: true);
+    var report = new ReadReport();
+    report.Environment.Reader = readerName;
+    DocumentReaderState? state = null;
+    var documentReader = new PcscDocumentReader(new PcscDocumentReaderOptions
+    {
+        ReaderName = readerName,
+        WaitForDocument = options.Wait,
+        ExclusiveAccess = !options.Shared,
+        CardServiceWrapper = service => new WaitNoticeCardService(service, Console.Error, WaitNoticeCardService.DefaultDelay),
+    });
+
+    using var cancellation = new CancellationTokenSource();
+    ConsoleCancelEventHandler onCancel = (_, e) =>
+    {
+        // Let the wait end cleanly instead of killing the process in the middle of a PC/SC call; the second time, if the
+        // reader does not come back from the call, end the process.
+        e.Cancel = !cancellation.IsCancellationRequested;
+        cancellation.Cancel();
+    };
+    documentReader.StateChanged += status =>
+    {
+        // The messages go to stderr, as stdout carries the result alone.
+        switch (status.State)
+        {
+            case DocumentReaderState.NoReader when options.Wait:
+                Console.Error.WriteLine(options.Reader is null
+                    ? "Waiting for a PC/SC reader to be connected... (Ctrl+C to stop)"
+                    : $"Waiting for the reader \"{options.Reader}\" to be connected... (Ctrl+C to stop)");
+                break;
+            case DocumentReaderState.WaitingForDocument when options.Wait:
+                Console.Error.WriteLine("Place the document on the reader... (Ctrl+C to stop)");
+                break;
+            case DocumentReaderState.NotResponding when options.Wait:
+                Console.Error.WriteLine("The document does not answer: move it, or take it off and put it back... (Ctrl+C to stop)");
+                break;
+            case DocumentReaderState.InUse:
+                Console.Error.WriteLine(
+                    "Another program is using the document. Trying again until it is free... (Ctrl+C to stop; --shared to share it)");
+                break;
+            case DocumentReaderState.DocumentDetected:
+                // From here on Ctrl+C ends the tool, as usual.
+                Console.CancelKeyPress -= onCancel;
+                log.WriteLine($"Connected to the document on {status.ReaderName}{(options.Shared ? " (shared)" : "")}.");
+                break;
+        }
+        if (status.State != DocumentReaderState.Failed)
+        {
+            state = status.State;
+        }
+    };
     if (options.Verbose)
     {
-        passportService.AddLogListener(new DelegateLogListener(WriteLogEvent));
+        documentReader.Progress += WriteProgress;
     }
 
-    var reader = new DocumentReader(passportService, log) { TrustStore = trustStore };
-    reader.Report.Environment.Reader = readerName;
+    Console.CancelKeyPress += onCancel;
     try
     {
-        log.WriteLine($"Opening the card on {readerName}...");
-        try
+        documentReader.Read(session =>
         {
-            passportService.Open();
-        }
-        catch (CardServiceException e)
-        {
-            throw new ReadFailure(ExitCodes.CardNotConnected, $"The card could not be connected (is it on the reader?): {e.Message}", e);
-        }
-        reader.Read(options.Credentials, options.AccessMode, options.SkipPassiveAuthentication);
+            if (options.Verbose)
+            {
+                session.Service.AddLogListener(new DelegateLogListener(WriteLogEvent));
+            }
+            var reader = new DocumentReader(session.Service, log) { TrustStore = trustStore, FileReader = session.ReadFile };
+            report = reader.Report;
+            report.Environment.Reader = session.ReaderName;
+            reader.Read(options.Credentials, options.AccessMode, options.SkipPassiveAuthentication);
+        }, cancellation.Token);
+    }
+    catch (OperationCanceledException)
+    {
+        report.FailureExitCode = ExitCodes.WaitCancelled;
+        report.Error = "The wait for the document was stopped.";
     }
     catch (ReadFailure e)
     {
-        reader.Report.FailureExitCode = e.ExitCode;
-        reader.Report.Error = e.Message;
+        report.FailureExitCode = e.ExitCode;
+        report.Error = e.Message;
+    }
+    catch (CardServiceException e) when (state == DocumentReaderState.NoReader)
+    {
+        report.FailureExitCode = ExitCodes.ReaderNotFound;
+        report.Error = e.Message;
+    }
+    catch (CardServiceException e) when (state is not (DocumentReaderState.DocumentDetected or DocumentReaderState.Reading))
+    {
+        report.FailureExitCode = ExitCodes.CardNotConnected;
+        report.Error = $"The card could not be connected (is it on the reader?): {e.Message}";
     }
     catch (CardServiceException e)
     {
-        reader.Report.FailureExitCode = ExitCodes.CommunicationError;
-        reader.Report.Error = $"Card communication error: {e.Message}";
+        report.FailureExitCode = ExitCodes.CommunicationError;
+        report.Error = $"Card communication error: {e.Message}";
     }
     catch (Exception e)
     {
-        reader.Report.FailureExitCode = ExitCodes.UnexpectedError;
-        reader.Report.Error = $"Unexpected error: {e.GetType().Name}: {e.Message}";
+        report.FailureExitCode = ExitCodes.UnexpectedError;
+        report.Error = $"Unexpected error: {e.GetType().Name}: {e.Message}";
     }
     finally
     {
-        passportService.Close();
+        Console.CancelKeyPress -= onCancel;
     }
 
-    WriteReport(reader.Report, options);
-    return reader.Report.ExitCode();
+    WriteReport(report, options);
+    return report.ExitCode();
+}
+
+/// <summary>The progress of the longer files, at each quarter, for --verbose.</summary>
+static void WriteProgress(DocumentReadProgress progress)
+{
+    const int Quarters = 4;
+    long before = Math.Max(0, progress.FileBytes - PassportService.DefaultMaxBlocksize) * Quarters / progress.FileLength;
+    if (progress.FileLength > 10 * PassportService.DefaultMaxBlocksize && progress.FileBytes * Quarters / progress.FileLength > before)
+    {
+        Console.Error.WriteLine($"  File {progress.Fid:X4}: {progress.FileBytes} of {progress.FileLength} bytes.");
+    }
 }
 
 /// <summary>A problem before the card is read: the report in the chosen format on stdout, with the message in its
@@ -242,6 +278,8 @@ static void PrintUsage()
                                          the first one with a document)
           --wait                         Wait for a reader and a document on it, instead of failing
                                          (Ctrl+C stops the wait)
+          --shared                       Let other programs use the document during the reading (default:
+                                         keep them away, waiting until the document is free)
           --list-readers                 List the PC/SC readers and exit
 
         Checks:

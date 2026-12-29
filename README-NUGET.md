@@ -29,7 +29,8 @@ that the data is genuine and that the chip is not a copy.
 * **Card information**: the ATR and its historical bytes, EF.ATR/INFO, and the UID and ISO/IEC 14443
   type (A or B) of a contactless card through PC/SC.
 * **Cross-platform smart card access** through PC/SC: WinSCard on Windows, PC/SC-lite on Linux and macOS. It can
-  wait for a reader to be connected and for a document to be placed on it or removed.
+  wait for a reader to be connected and for a document to be placed on it or removed. `PcscDocumentReader` does the
+  whole reading, with exclusive access to the document, the state of the reader and the progress.
 * **Targets**: `.NET 10`, `.NET 8`, `.NET 6`, `.NET Framework 4.7.2` and `.NET Framework 4.6.2`.
 * **AOT ready**: works in Native AOT applications on .NET 8 and 10, and supports trimming on .NET 6 and later.
 
