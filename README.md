@@ -210,28 +210,36 @@ Native AOT publishing and troubleshooting.
 ## Tested documents
 
 Results of reading real documents with `nMRTD.Cli` (Windows 11, REINER SCT cyberJack RFID basis
-reader), as a JIT build and as a Native AOT executable. Both documents were first read with nMRTD
-0.8.0-alpha and read again with nMRTD 0.8.9-alpha and 0.8.11-alpha, with the same results; the
-passport also offers PACE, which the first reading did not use. The identity card was also read with
-the .NET Framework 4.6.2 and 4.7.2 builds of the library, through a small test program (PACE,
+reader), as a JIT build and as a Native AOT executable. The first identity card and the passport were
+first read with nMRTD 0.8.0-alpha and read again with later versions, with the same results. All the
+documents were read with the code of nMRTD 0.14.0, with PACE. The first identity card was also read
+with the .NET Framework 4.6.2 and 4.7.2 builds of the library, through a small test program (PACE,
 Passive Authentication and Chip Authentication).
 
 | Document | BAC | PACE | Passive Authentication | Chip Authentication | Active Authentication | LDS |
 |---|---|---|---|---|---|---|
-| Italian identity card (CIE 3.0) | ✅ MRZ | ✅ CAN; DH 2048-bit (parameter id 2), Generic Mapping, 3DES (`id-PACE-DH-GM-3DES-CBC-CBC`) | ✅ SHA-512 hashes; RSASSA-PSS SHA-512 signature; Document Signer issued by the Italian CSCA | ✅ DH 2048-bit, 3DES (`id-CA-DH-3DES-CBC-CBC`) | n.a. | 1.8 |
+| Italian identity card (CIE 3.0), three cards | ✅ MRZ (one card; not tried on the other two) | ✅ CAN; DH 2048-bit (parameter id 2), Generic Mapping, 3DES (`id-PACE-DH-GM-3DES-CBC-CBC`) | ✅ SHA-512 hashes; RSASSA-PSS SHA-512 signature; Document Signer issued by the Italian CSCA | ✅ DH 2048-bit, 3DES (`id-CA-DH-3DES-CBC-CBC`) | n.a. | 1.8 |
 | Italian passport | ✅ MRZ | ✅ MRZ; DH 2048-bit (parameter id 2), Generic Mapping, 3DES (`id-PACE-DH-GM-3DES-CBC-CBC`) | ✅ SHA-1 hashes; SHA1withRSA signature; Document Signer issued by the Italian CSCA | ✅ DH 1024-bit, 3DES (`id-CA-DH-3DES-CBC-CBC`) | n.a. | 1.7 |
 
-These two documents do not cover:
+The three identity cards use the same algorithms, but their chips differ in two ways that matter to an
+application:
+
+- the encrypted nonce of PACE is 8 bytes long on two cards and 16 bytes long on the third;
+- the chip of one card is much slower: about 7 seconds for the key agreement of PACE, 4 seconds for Chip
+  Authentication and 15 seconds for the whole reading, against 2 to 4 seconds for the other two. A time
+  limit in the application has to allow for it.
+
+These documents do not cover:
 
 - PACE and Chip Authentication with elliptic curves or AES;
-- Active Authentication (neither document has DG15);
+- Active Authentication (none of them has DG15);
 - Terminal Authentication, which needs terminal certificates issued by a national document
   verifier to read the fingerprints (DG3).
 
 Passive Authentication here is complete: the data group hashes and the EF.SOD signature are checked,
 and with `--csca` the Document Signer certificate was found to be issued by a CSCA certificate
-published by the Italian Ministry of the Interior. With the CSCA's CRL, neither Document
-Signer is revoked; the passport's was issued under the CSCA's earlier name, which the link certificates
+published by the Italian Ministry of the Interior. With the CSCA's CRL, none of the four Document
+Signers is revoked; the passport's was issued under the CSCA's earlier name, which the link certificates
 connect to the one in the current CRL.
 
 > ***Please help extend this table.*** *If you read another document with `nMRTD.Cli` (another country,
