@@ -127,7 +127,7 @@ static int Run(string[] args)
     }
 
     var passportService = new PassportService(
-        new PcscCardService(readerName),
+        new WaitNoticeCardService(new PcscCardService(readerName), Console.Error, WaitNoticeCardService.DefaultDelay),
         PassportService.NormalMaxTransceiveLength,
         PassportService.DefaultMaxBlocksize,
         isSfiEnabled: true,
