@@ -87,8 +87,8 @@ The access key is always given on the command line: the tool never prompts.
 | `--doe <yyMMdd>` | Date of expiry of the document (MRZ access key). |
 | `--pace` | Use PACE only: fail if the document does not offer it. |
 | `--bac` | Use BAC only, even if the document offers PACE. Needs the MRZ access key. |
-| `--reader <name>` | PC/SC reader to use (default: the first one found; with `--wait`, the first one with a document). |
-| `--wait` | Wait for a reader to be connected and a document to be placed on it, instead of ending with `-10` or `-11`. The messages go to stderr; Ctrl+C stops the wait with `-12`. |
+| `--reader <name>` | PC/SC reader to use (default: the first one with a document; with `--no-wait`, the first one found). |
+| `--no-wait` | End with `-10` or `-11` if there is no reader or no document on it. By default the tool waits for them: the messages go to stderr, and Ctrl+C stops the wait with `-12`. `--wait`, needed for this up to 0.14.0, is still accepted. |
 | `--shared` | Let other programs use the document during the reading. By default the tool keeps them away, and if one is using the document it waits until it is free. |
 | `--list-readers` | List the PC/SC readers and exit. |
 | `--csca <path>` | Trusted CSCA certificates: a `.cer`, `.crt`, `.der` or `.pem` file (DER or PEM, one or more certificates), an ICAO master list (`.ml`), or a folder of them. |
@@ -110,7 +110,7 @@ Without `--output-json` or `--output-xml` the result is human readable text.
 - These combinations are rejected (exit code `-1`): `--output-json` with `--output-xml`, `--pace` with
   `--bac`, `--bac` with `--can`, `--can` with an MRZ option, `--share` with `--include-raw` (the raw data
   groups hold all the personal data), `--skip-passive-authentication` with `--csca` (the Document Signer
-  certificate is in EF.SOD).
+  certificate is in EF.SOD), `--wait` with `--no-wait`.
 - `--help` and `--list-readers` need no access key; any other run without one ends with exit code `-2`.
 
 ## What it does
@@ -299,9 +299,9 @@ original. See `chipAuthentication`, `activeAuthentication` and `paceChipAuthenti
 | `-1` | Invalid arguments: an unknown option, a missing value, or options that cannot go together. |
 | `-2` | No access key, or an incomplete MRZ access key. |
 | `-3` | The `--csca` certificates could not be loaded (missing path, or no readable certificate). |
-| `-10` | No PC/SC reader found, or the `--reader` name is not one of them. |
+| `-10` | With `--no-wait`: no PC/SC reader found, or the `--reader` name is not one of them. |
 | `-11` | The card could not be connected (no card on the reader, or it was removed). |
-| `-12` | The wait was stopped with Ctrl+C: for a reader and a document (`--wait`), or for another program to release the document. |
+| `-12` | The wait was stopped with Ctrl+C: for a reader and a document, or for another program to release the document. |
 | `-20` | PACE is not available: `--pace` or a CAN on a document without PACE. |
 | `-21` | PACE failed (wrong access key, the chip rejected it, or explicit domain parameters that are not accepted). |
 | `-22` | BAC failed (wrong access key, or the chip rejected it). |
@@ -673,7 +673,7 @@ covered by `--share`.
 ## Verbose mode (`--verbose`)
 
 Without `--verbose` the tool prints nothing besides the result, except for a few notices on stderr: what it
-waits for with `--wait`, another program that is using the document, and a reader that takes more than 15
+waits for, another program that is using the document, and a reader that takes more than 15
 seconds to open the card or to give its answer. With it, stderr gets the progress of
 each step and every APDU exchange (command and response, with the status word and its meaning) and
 protocol step logged by the library, color-coded: requests, successful responses, warnings and errors.
@@ -721,7 +721,7 @@ without reflection).
 |---|---|
 | Exit code `-10`, "No PC/SC reader found" | The reader is not connected or the PC/SC service is not running (`pcscd` on Linux/macOS). |
 | Exit code `-10`, "Reader ... not found" | Check the name with `--list-readers` and pass it to `--reader` exactly. |
-| Exit code `-11` | No card on the reader, or not in the field: place it and run again, or run with `--wait`. |
+| Exit code `-11` | No card on the reader, or not in the field: place it and run again, or run without `--no-wait`. |
 | "Another program is using the document" | The tool tries again until the document is free. If it goes on, close the program: often it is a smart card middleware or, on Windows, the Certificate Propagation service (`CertPropSvc`). With `--shared` the tool does not wait, but the other program can interfere with the reading. |
 | Exit code `-20` | The document has no PACE (for example older passports): use the MRZ access key without `--pace`. |
 | Exit code `-21` or `-22` | Check the access key: the document number without check digit, dates as yyMMdd. |

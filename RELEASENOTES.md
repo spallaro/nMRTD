@@ -21,6 +21,8 @@ code it is based on.
 
 ### Changed
 
+- **CLI: the tool waits for a reader and a document**, as it did with `--wait`, which is still accepted. A script that
+  relies on the exit codes `-10` and `-11` needs the new `--no-wait`.
 - **CLI: the document is read with exclusive access.** If another program is using it, the tool says so on stderr and
   tries again until it is free. A program that never releases it has to be closed, or use `--shared`.
 

@@ -16,7 +16,8 @@ public class CliOptionsTests
         Assert.Equal(OutputFormat.Text, options!.Format);
         Assert.Equal(AccessMode.Auto, options.AccessMode);
         Assert.Equal(AccessKeyMode.Mrz, options.Credentials.Mode);
-        Assert.False(options.Verbose || options.IncludeInformation || options.IncludeRaw || options.Share || options.SkipPassiveAuthentication || options.Wait || options.Shared);
+        Assert.False(options.Verbose || options.IncludeInformation || options.IncludeRaw || options.Share || options.SkipPassiveAuthentication || options.Shared);
+        Assert.True(options.Wait);
     }
 
     [Fact]
@@ -35,6 +36,16 @@ public class CliOptionsTests
         Assert.True(options.Wait);
         Assert.True(options.Shared);
         Assert.Equal("csca.pem", options.CscaPath);
+    }
+
+    [Fact]
+    public void NoWait()
+    {
+        Assert.False(CliOptions.Parse([.. Mrz, "--no-wait"]).Options!.Wait);
+
+        (CliOptions? options, CliOptions.Problem? problem) = CliOptions.Parse([.. Mrz, "--wait", "--no-wait"]);
+        Assert.Null(options);
+        Assert.Equal(ExitCodes.InvalidArguments, problem!.ExitCode);
     }
 
     [Fact]

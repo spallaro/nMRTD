@@ -274,10 +274,10 @@ static void PrintUsage()
           --doe <yyMMdd>                 Date of expiry (MRZ access key)
           --pace                         Use PACE only (default: PACE, or BAC if the document has no PACE)
           --bac                          Use BAC only (needs the MRZ access key)
-          --reader <name>                PC/SC reader to use (default: the first one found; with --wait,
-                                         the first one with a document)
-          --wait                         Wait for a reader and a document on it, instead of failing
-                                         (Ctrl+C stops the wait)
+          --reader <name>                PC/SC reader to use (default: the first one with a document;
+                                         with --no-wait, the first one found)
+          --no-wait                      Fail if there is no reader or no document on it (default: wait
+                                         for them; Ctrl+C stops the wait)
           --shared                       Let other programs use the document during the reading (default:
                                          keep them away, waiting until the document is free)
           --list-readers                 List the PC/SC readers and exit

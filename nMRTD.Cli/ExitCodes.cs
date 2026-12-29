@@ -44,7 +44,7 @@ public static class ExitCodes
     /// <summary>The connection to the card could not be opened (no card on the reader, for example).</summary>
     public const int CardNotConnected = -11;
 
-    /// <summary>The wait was stopped with Ctrl+C: for a reader and a document (<c>--wait</c>), or for another program to
+    /// <summary>The wait was stopped with Ctrl+C: for a reader and a document, or for another program to
     /// release the document.</summary>
     public const int WaitCancelled = -12;
 

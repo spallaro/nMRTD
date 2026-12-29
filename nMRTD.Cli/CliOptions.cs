@@ -40,8 +40,8 @@ public sealed class CliOptions
 
     public string? Reader { get; private set; }
 
-    /// <summary>Wait for a reader and a document instead of failing when there is none (<c>--wait</c>).</summary>
-    public bool Wait { get; private set; }
+    /// <summary>Wait for a reader and a document, instead of failing when there is none (<c>--no-wait</c>).</summary>
+    public bool Wait { get; private set; } = true;
 
     /// <summary>Let other programs use the document during the reading (<c>--shared</c>).</summary>
     public bool Shared { get; private set; }
@@ -70,6 +70,7 @@ public sealed class CliOptions
         bool outputXml = false;
         bool pace = false;
         bool bac = false;
+        bool wait = false;
         for (int i = 0; i < args.Length; i++)
         {
             string arg = args[i];
@@ -136,7 +137,11 @@ public sealed class CliOptions
                         options.Reader = Value();
                         break;
                     case "--wait":
-                        options.Wait = true;
+                        // The default: accepted for the scripts that have it.
+                        wait = true;
+                        break;
+                    case "--no-wait":
+                        options.Wait = false;
                         break;
                     case "--shared":
                         options.Shared = true;
@@ -163,6 +168,7 @@ public sealed class CliOptions
         {
             (true, true, _, _) => "--output-json and --output-xml cannot be combined.",
             (_, _, true, true) => "--pace and --bac cannot be combined.",
+            _ when wait && !options.Wait => "--wait and --no-wait cannot be combined.",
             _ when bac && options.Can != null => "--bac needs the MRZ access key (--doc, --dob, --doe): a CAN can only be used for PACE.",
             _ when options.Can != null && (options.DocumentNumber ?? options.DateOfBirth ?? options.DateOfExpiry) != null
                 => "--can and the MRZ access key (--doc, --dob, --doe) are alternatives.",
