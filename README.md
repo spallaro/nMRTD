@@ -30,7 +30,7 @@ It is a from-scratch **C# port of [JMRTD](https://jmrtd.org/)**, the reference J
 
 ## Features
 
-- **Smart card access layer** — a `CardService` abstraction (command/response APDUs, file system, TLV utilities) with a cross-platform PC/SC implementation (`PCSC` / `PCSC.Iso7816`) working over WinSCard on Windows and PC/SC-lite on Linux/macOS.
+- **Smart card access layer** — a `CardService` abstraction (command/response APDUs, file system, TLV utilities) with a cross-platform PC/SC implementation (`PCSC` / `PCSC.Iso7816`) working over WinSCard on Windows, PC/SC-lite on Linux and the PC/SC of the system on macOS. Tested with real documents **on Windows only**: Linux and macOS are supported through PC/SC but have not been tested yet, and [reports](https://github.com/spallaro/nMRTD/issues) are welcome.
 - **Access-control and secure-messaging protocols**:
   - **BAC** (Basic Access Control), keyed from the MRZ.
   - **PACE** (Password Authenticated Connection Establishment), keyed either from the **MRZ** or from the document's **CAN** (Card Access Number).

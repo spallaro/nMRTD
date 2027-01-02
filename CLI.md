@@ -38,7 +38,9 @@ package.
 ## Requirements
 
 - A **contactless (NFC) PC/SC reader**. Contact-only smart card readers and phones are not supported.
-- On Windows the PC/SC service is built in; on Linux and macOS install PC/SC-lite (`pcscd`).
+- On Windows and macOS the PC/SC service is built in; on Linux install PC/SC-lite (`pcscd`).
+- Tested with real documents on Windows only. Linux and macOS are supported through PC/SC but have not been tested yet:
+  [reports](https://github.com/spallaro/nMRTD/issues) are welcome.
 - The .NET SDK (6, 8 or 10) to run it from source, or a Native AOT build (see [Native AOT](#native-aot)).
 
 ## Running it
@@ -741,7 +743,7 @@ without reflection).
 
 | Symptom | Cause and remedy |
 |---|---|
-| Exit code `-10`, "No PC/SC reader found" | The reader is not connected or the PC/SC service is not running (`pcscd` on Linux/macOS). |
+| Exit code `-10`, "No PC/SC reader found" | The reader is not connected or the PC/SC service is not running (`pcscd` on Linux). |
 | Exit code `-10`, "Reader ... not found" | Check the name with `--list-readers` and pass it to `--reader` exactly. |
 | Exit code `-11` | No card on the reader, or not in the field: place it and run again, or run without `--no-wait`. |
 | "Another program is using the document" | The tool tries again until the document is free. If it goes on, close the program: often it is a smart card middleware or, on Windows, the Certificate Propagation service (`CertPropSvc`). With `--shared` the tool does not wait, but the other program can interfere with the reading. |
