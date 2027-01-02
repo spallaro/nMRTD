@@ -20,7 +20,7 @@ namespace nMRTD.Lds.Icao;
 
 /// <summary>
 /// Port of <c>org.jmrtd.lds.icao.DG15File</c>: file structure for the EF.DG15 file. Data group 15 contains
-/// the public key used in Active Authentication.
+/// the public key used in Active Authentication, see Doc 9303-10 (8th ed.), 4.7.15 and Doc 9303-11 (8th ed.), 6.1.5.
 ///
 /// ADAPTATION: Java's <c>PublicKey</c> becomes BC's <see cref="AsymmetricKeyParameter"/>, per the
 /// convention already established throughout this port (see <c>Util.cs</c>'s doc comment). Unlike Java's

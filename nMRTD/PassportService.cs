@@ -592,7 +592,8 @@ public class PassportService : AbstractMRTDCardService
     /// <remarks>
     /// Unlike <c>GetInputStream</c>, which reads from the eMRTD application once it is selected, this method only reads
     /// from the master file. That matters for EF.CardSecurity: in the eMRTD application, its file identifier
-    /// <c>011D</c> is EF.SOD. Read EF.CardSecurity after PACE (its read access condition, Doc 9303-10 (8th ed.), Table 34)
+    /// <c>011D</c> is EF.SOD. Read EF.CardSecurity after PACE (its read access condition, Doc 9303-10 (8th ed.), 3.11.4,
+    /// Table 34)
     /// and before selecting the eMRTD application.
     /// </remarks>
     /// <param name="fid">the file identifier, for instance <see cref="EF_CARD_ACCESS"/> or <see cref="EF_CARD_SECURITY"/></param>

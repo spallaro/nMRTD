@@ -195,7 +195,7 @@ public class EACCAProtocol
                 byte[] data = TlvUtil.WrapDO(0x80, keyData); /* FIXME: Constant for 0x80 (carried over from Java). */
                 // A single command, with extended length if needed (Doc 9303-11 (8th ed.), 9.3.1). No retry or fallback to command
                 // chaining: under secure messaging the send sequence counter would no longer match the chip's, and Doc
-                // 9303-11 (9.3.2) does not provide for command chaining here (JMRTD 0.8.11, 8711eb58; the fallback also
+                // 9303-11 (8th ed.), 9.3.2 does not provide for command chaining here (JMRTD 0.8.11, 8711eb58; the fallback also
                 // wrapped each segment in its own 0x7C).
                 service.SendGeneralAuthenticate(wrapper, data);
             }
