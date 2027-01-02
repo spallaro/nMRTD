@@ -31,25 +31,18 @@ namespace nMRTD.Lds.Iso39794;
 /// Port of <c>org.jmrtd.lds.iso39794.IrisImageLocalisationBlock</c>. Java's <c>Serializable</c> marker is
 /// dropped (no reflection-based serialization is needed in this port).
 ///
-/// NOTE: preserved Java quirk -- Java only ever assigns these six <c>int</c> fields from its decode
-/// constructor (there is no field-values constructor at all), so a field left unset by the decoder keeps
-/// Java's implicit primitive default of <c>0</c>. The encoder then guards each field with a <c>&gt;= 0</c>
-/// check -- which a genuine value of <c>0</c> would also pass, even though <c>0</c> is outside this field's
-/// own <c>1..65535</c> ASN.1 range and was never actually decoded. This is the same "0-used-as-a-would-be
-/// -1-sentinel" round-trip bug already preserved verbatim in <c>PADDataBlock.cs</c>'s <c>_riskLevel</c>
-/// (see its doc comment) -- kept here rather than "fixed", and for the same reason Java's fields stay plain
-/// <c>int</c> here rather than <c>int?</c>.
+/// The coordinates and diameters are optional: -1 if not present.
 /// </summary>
 public class IrisImageLocalisationBlock : Block
 {
-    private readonly int _irisCenterXSmallest;
-    private readonly int _irisCenterXLargest;
+    private readonly int _irisCenterXSmallest = -1;
+    private readonly int _irisCenterXLargest = -1;
 
-    private readonly int _irisCenterYSmallest;
-    private readonly int _irisCenterYLargest;
+    private readonly int _irisCenterYSmallest = -1;
+    private readonly int _irisCenterYLargest = -1;
 
-    private readonly int _irisDiameterSmallest;
-    private readonly int _irisDiameterLargest;
+    private readonly int _irisDiameterSmallest = -1;
+    private readonly int _irisDiameterLargest = -1;
 
     public IrisImageLocalisationBlock(Asn1Encodable asn1Encodable)
     {
@@ -80,16 +73,22 @@ public class IrisImageLocalisationBlock : Block
         }
     }
 
+    /// <summary>Returns the smallest x-coordinate of the iris center, or -1 if not present.</summary>
     public int GetIrisCenterXSmallest() => _irisCenterXSmallest;
 
+    /// <summary>Returns the largest x-coordinate of the iris center, or -1 if not present.</summary>
     public int GetIrisCenterXLargest() => _irisCenterXLargest;
 
+    /// <summary>Returns the smallest y-coordinate of the iris center, or -1 if not present.</summary>
     public int GetIrisCenterYSmallest() => _irisCenterYSmallest;
 
+    /// <summary>Returns the largest y-coordinate of the iris center, or -1 if not present.</summary>
     public int GetIrisCenterYLargest() => _irisCenterYLargest;
 
+    /// <summary>Returns the smallest iris diameter, or -1 if not present.</summary>
     public int GetIrisDiameterSmallest() => _irisDiameterSmallest;
 
+    /// <summary>Returns the largest iris diameter, or -1 if not present.</summary>
     public int GetIrisDiameterLargest() => _irisDiameterLargest;
 
     public override int GetHashCode() =>

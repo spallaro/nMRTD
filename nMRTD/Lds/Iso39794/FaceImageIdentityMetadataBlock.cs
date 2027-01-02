@@ -94,13 +94,8 @@ public class FaceImageIdentityMetadataBlock : Block
     private readonly EyeColourCode? _eyeColourCode;
     private readonly HairColourCode? _hairColourCode;
 
-    /// <summary>NOTE: preserved Java quirk -- like <c>PADDataBlock</c>'s <c>riskLevel</c>, this stays an
-    /// unconditional (non-nullable) <c>int</c> rather than <c>int?</c>, matching Java's primitive
-    /// <c>int subjectHeight</c> field. When tag 3 is absent on decode, this keeps Java's implicit default of
-    /// <c>0</c> (not <c>-1</c>), even though the encoder's own <c>subjectHeight &gt;= 0</c> guard implies
-    /// <c>-1</c> was meant to signal "absent" -- a genuine round-trip quirk in the original JMRTD code,
-    /// preserved here rather than "fixed".</summary>
-    private readonly int _subjectHeight;
+    /// <summary>The subject height, or -1 if not present.</summary>
+    private readonly int _subjectHeight = -1;
 
     private readonly FaceImagePropertiesBlock? _propertiesBlock;
     private readonly FaceImageExpressionBlock? _expressionBlock;
@@ -175,6 +170,7 @@ public class FaceImageIdentityMetadataBlock : Block
 
     public HairColourCode? GetHairColourCode() => _hairColourCode;
 
+    /// <summary>Returns the height of the subject, or -1 if not present.</summary>
     public int GetSubjectHeight() => _subjectHeight;
 
     public FaceImagePropertiesBlock? GetPropertiesBlock() => _propertiesBlock;

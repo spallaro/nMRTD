@@ -87,16 +87,8 @@ public class PADDataBlock : Block
     private readonly PADCaptureContextCode? _padCaptureContextCode;
     private readonly PADSupervisionLevelCode? _padSupervisionLevelCode;
 
-    /// <summary>INTEGER (0..100).
-    /// NOTE: preserved Java quirk -- like Java's primitive <c>int riskLevel</c> field, this stays an
-    /// unconditional (non-nullable) <c>int</c> rather than <c>int?</c>. Java's decode constructor only ever
-    /// assigns it when tag 5 is present; when absent, the field keeps Java's implicit default of
-    /// <c>0</c> -- not <c>-1</c>, even though the encoder's own <c>riskLevel &gt;= 0</c> guard implies
-    /// <c>-1</c> was meant to signal "absent". A <see cref="PADDataBlock"/> decoded without a risk level
-    /// therefore reports <c>GetRiskLevel() == 0</c> (indistinguishable from an actual risk level of zero),
-    /// and re-encoding it would emit tag 5 with value 0 where the original had none -- a genuine round-trip
-    /// bug in the original JMRTD code, preserved here rather than "fixed".</summary>
-    private readonly int _riskLevel;
+    /// <summary>INTEGER (0..100), or -1 if not present.</summary>
+    private readonly int _riskLevel = -1;
 
     private readonly PADCriteriaCategoryCode? _padCriteriaCategoryCode;
     private readonly byte[]? _parameter;
@@ -182,6 +174,7 @@ public class PADDataBlock : Block
 
     public PADSupervisionLevelCode? GetPADSupervisionLevelCode() => _padSupervisionLevelCode;
 
+    /// <summary>Returns the risk level, or -1 if not present.</summary>
     public int GetRiskLevel() => _riskLevel;
 
     public PADCriteriaCategoryCode? GetPADCriteriaCategoryCode() => _padCriteriaCategoryCode;
