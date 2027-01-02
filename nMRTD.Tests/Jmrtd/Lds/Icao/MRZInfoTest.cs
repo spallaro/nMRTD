@@ -1868,6 +1868,41 @@ public class MRZInfoTest
         AssertRoundTrip(mrz);
     }
 
+    /// <summary>A single-sheet emergency travel document has a TD2 MRZ with document code "PU", see Doc 9303-8 (8th ed.),
+    /// 4.1.5.</summary>
+    [Fact]
+    public void testTD2EmergencyTravelDocument()
+    {
+        const string mrz = "PUUTOERIKSSON<<ANNA<MARIA<<<<<<<<<<<"
+            + "D231458907UTO7408122F1204159<<<<<<<6";
+
+        MRZInfo constructedMRZInfo = CreateTD2WithDocumentCode("PU");
+        Assert.Equal("PU", constructedMRZInfo.GetDocumentCode());
+        Assert.Equal(mrz, GetMRZString(constructedMRZInfo));
+
+        Assert.Equal(constructedMRZInfo, new MRZInfo(mrz));
+        AssertRoundTrip(mrz);
+    }
+
+    /// <summary>Other document codes that start with "P" are for TD3 only.</summary>
+    [Theory]
+    [InlineData("P")]
+    [InlineData("P<")]
+    [InlineData("PP")]
+    [InlineData("PE")]
+    public void testTD2OtherPassportDocumentCodesRejected(string documentCode) =>
+        Assert.Throws<ArgumentException>(() => CreateTD2WithDocumentCode(documentCode));
+
+    /// <summary>"PU" is for TD2 (and TD3), not for TD1.</summary>
+    [Fact]
+    public void testTD1EmergencyTravelDocumentDocumentCodeRejected() =>
+        Assert.Throws<ArgumentException>(() => MRZInfo.CreateTD1MRZInfo("PU", "UTO", "D23145890", "",
+            "740812", Gender.Female, "120415", "UTO", "", "ERIKSSON", "ANNA MARIA"));
+
+    private static MRZInfo CreateTD2WithDocumentCode(string documentCode) =>
+        MRZInfo.CreateTD2MRZInfo(documentCode, "UTO", "ERIKSSON", "ANNA MARIA", "D23145890", "UTO",
+            "740812", Gender.Female, "120415", "");
+
     private static void AssertRoundTrip(string mrz)
     {
         string once = GetMRZString(new MRZInfo(mrz));

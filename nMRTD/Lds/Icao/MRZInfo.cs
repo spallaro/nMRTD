@@ -133,7 +133,9 @@ public class MRZInfo : AbstractLDSInfo
             secondaryIdentifier);
     }
 
-    /// <summary>Creates a new 2-line, 36 character (TD2) MRZ compliant with ICAO Doc 9303 (seventh edition) part 6.</summary>
+    /// <summary>Creates a new 2-line, 36 character (TD2) MRZ compliant with Doc 9303-6 (8th ed.), 4.2.2. The document code
+    /// starts with "I", "C" or "A", or is "PU", for a single-sheet emergency travel document (Doc 9303-8 (8th ed.),
+    /// 4.1.5).</summary>
     public static MRZInfo CreateTD2MRZInfo(string documentCode, string issuingState,
         string primaryIdentifier, string secondaryIdentifier,
         string documentNumber, string nationality, string dateOfBirth,
@@ -1277,7 +1279,10 @@ public class MRZInfo : AbstractLDSInfo
 
         return documentType switch
         {
-            DocumentType.Td1 or DocumentType.Td2 => documentCode.StartsWith('C') || documentCode.StartsWith('I') || documentCode.StartsWith('A'),
+            DocumentType.Td1 => documentCode.StartsWith('C') || documentCode.StartsWith('I') || documentCode.StartsWith('A'),
+            /* A single-sheet emergency travel document is TD2 with "PU", see Doc 9303-8 (8th ed.), 4.1.5. */
+            DocumentType.Td2 => documentCode.StartsWith('C') || documentCode.StartsWith('I') || documentCode.StartsWith('A')
+                || documentCode == "PU",
             DocumentType.Td3 => documentCode.StartsWith('P'),
             DocumentType.Mrva or DocumentType.Mrvb => documentCode.StartsWith('V'),
             _ => false,
