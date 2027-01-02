@@ -47,6 +47,9 @@ public sealed class ScoreOrError : Block
     private readonly int? _score;
     private readonly ScoringErrorCode? _errorCode;
 
+    /// <summary>The code of an error that is not in <see cref="ScoringErrorCode"/>, or <see langword="null"/>.</summary>
+    private readonly int? _unknownErrorCode;
+
     /// <summary>Constructs a score.</summary>
     /// <param name="score">a value in the inclusive range 0 through 100</param>
     public ScoreOrError(int score)
@@ -87,7 +90,10 @@ public sealed class ScoreOrError : Block
         if (taggedObjects.TryGetValue(1, out Asn1Encodable? errorObject))
         {
             _score = null;
-            _errorCode = DecodeScoringError(errorObject);
+            int code = DecodeScoringErrorCode(errorObject);
+            _errorCode = FromCode(code);
+            /* An unknown error code only makes this score unusable, not the biometric data that it is part of. */
+            _unknownErrorCode = _errorCode == null ? code : null;
             return;
         }
 
@@ -96,13 +102,16 @@ public sealed class ScoreOrError : Block
 
     public bool IsScore() => _score != null;
 
-    public bool IsError() => _errorCode != null;
+    /// <summary>Whether this is a scoring error, with a known or an unknown error code.</summary>
+    public bool IsError() => _score == null;
 
     public int? GetScore() => _score;
 
+    /// <summary>Returns the scoring error, or <see langword="null"/> if this is a score or if the decoded error code is
+    /// unknown: <see cref="IsError"/> distinguishes between the two.</summary>
     public ScoringErrorCode? GetErrorCode() => _errorCode;
 
-    public override int GetHashCode() => HashCode.Combine(_errorCode, _score);
+    public override int GetHashCode() => HashCode.Combine(_errorCode, _score, _unknownErrorCode);
 
     public override bool Equals(object? other)
     {
@@ -116,11 +125,14 @@ public sealed class ScoreOrError : Block
         }
 
         var otherBlock = (ScoreOrError)other;
-        return _errorCode == otherBlock._errorCode && _score == otherBlock._score;
+        return _errorCode == otherBlock._errorCode && _score == otherBlock._score
+            && _unknownErrorCode == otherBlock._unknownErrorCode;
     }
 
     public override string ToString() =>
-        _score != null ? $"ScoreOrError [score: {_score}]" : $"ScoreOrError [error: {_errorCode}]";
+        _score != null
+            ? $"ScoreOrError [score: {_score}]"
+            : $"ScoreOrError [error: {_errorCode?.ToString() ?? $"unknown code {_unknownErrorCode}"}]";
 
     internal override Asn1Encodable GetAsn1Object() => GetAsn1Object(useErrorExtensionBlock: false);
 
@@ -146,47 +158,37 @@ public sealed class ScoreOrError : Block
         return ASN1Util.EncodeTaggedObjects(taggedObjects)!;
     }
 
-    private static ScoringErrorCode DecodeScoringError(Asn1Encodable asn1Encodable)
+    private static int DecodeScoringErrorCode(Asn1Encodable asn1Encodable)
     {
         Dictionary<int, Asn1Encodable> taggedObjects = ASN1Util.DecodeTaggedObjects(asn1Encodable);
-        int code;
         if (taggedObjects.TryGetValue(0, out Asn1Encodable? direct))
         {
-            code = ASN1Util.DecodeInt(direct);
+            return ASN1Util.DecodeInt(direct);
         }
-        else if (taggedObjects.TryGetValue(1, out Asn1Encodable? extensionBlockObject))
+        if (taggedObjects.TryGetValue(1, out Asn1Encodable? extensionBlockObject))
         {
             Dictionary<int, Asn1Encodable> extensionBlock = ASN1Util.DecodeTaggedObjects(extensionBlockObject);
-            code = ASN1Util.DecodeInt(extensionBlock[0]);
-        }
-        else
-        {
-            throw new ArgumentException("Expected scoring error code or extension block");
+            return ASN1Util.DecodeInt(extensionBlock[0]);
         }
 
-        ScoringErrorCode? result = FromCode(code);
-        if (result == null)
-        {
-            throw new ArgumentException($"Unknown scoring error code {code}");
-        }
-
-        return result.Value;
+        throw new ArgumentException("Expected scoring error code or extension block");
     }
 
     private Asn1Encodable EncodeScoringError(bool useErrorExtensionBlock)
     {
+        int code = _unknownErrorCode ?? (int)_errorCode!.Value;
         var scoringError = new Dictionary<int, Asn1Encodable>();
         if (useErrorExtensionBlock)
         {
             var extensionBlock = new Dictionary<int, Asn1Encodable>
             {
-                [0] = ASN1Util.EncodeInt((int)_errorCode!.Value),
+                [0] = ASN1Util.EncodeInt(code),
             };
             scoringError[1] = ASN1Util.EncodeTaggedObjects(extensionBlock)!;
         }
         else
         {
-            scoringError[0] = ASN1Util.EncodeInt((int)_errorCode!.Value);
+            scoringError[0] = ASN1Util.EncodeInt(code);
         }
 
         return ASN1Util.EncodeTaggedObjects(scoringError)!;
