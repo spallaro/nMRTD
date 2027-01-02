@@ -3,6 +3,28 @@
 nMRTD has its own version numbers, independent of JMRTD's; each release says which JMRTD and SCUBA
 code it is based on.
 
+## Unreleased
+
+Based on JMRTD 0.8.12-SNAPSHOT (`157b0f1b`) and SCUBA 0.1.2.
+
+### Changed
+
+- **`FaceImageInformation2DBlock.GetImageDataFormatCode()` returns a nullable value** (breaking change): `null` if the
+  format code is unknown or there is none, where it threw an `InvalidOperationException`. From JMRTD `ad2ae19b`.
+- The comments in the code refer to Doc 9303, 8th edition, and to Release 14 of its Supplement.
+
+### Fixed
+
+- **`MRZInfo.CreateTD2MRZInfo` accepts document code `PU`**, a single-sheet emergency travel document. Reading such an
+  MRZ already worked. From JMRTD `89678caf`.
+- **ISO/IEC 39794: an unknown scoring error no longer makes the biometric data unreadable.** `ScoreOrError.IsError()` is
+  true and `GetErrorCode()` is `null`, and the same code is encoded again. From JMRTD `f22ed6a7`.
+- **ISO/IEC 39794: optional numbers that are absent are -1, and stay absent when encoding again.** They were 0, and the 0
+  was added: the risk level in `PADDataBlock`, the height in `FaceImageIdentityMetadataBlock`, and the coordinates and
+  diameters in `IrisImageLocalisationBlock`. From JMRTD `3cd65b64`.
+- **ISO/IEC 39794: a face, finger or iris image with an unknown format code can be encoded again**, with the same code.
+  For a face the MIME type is now `image/raw`, where it threw an exception. From JMRTD `ad2ae19b`.
+
 ## 0.15.0 (2027-01-02)
 
 Based on JMRTD 0.8.12-SNAPSHOT (`5222fa15`) and SCUBA 0.1.2, as 0.14.0.
