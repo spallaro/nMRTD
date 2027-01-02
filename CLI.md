@@ -350,9 +350,9 @@ example `216` for `-40`); the result's `exitCode` field always has the negative 
 ## Output
 
 The result is written to **stdout**, always, also when reading stops early (with the reason in
-`error`), so a program gets the same structure in every case. Only invalid arguments (`-1`, `-2`) are
-reported on stderr instead, since the output format is not known yet. Nothing else is printed unless
-`--verbose` is given.
+`error`), so a program gets the same structure in every case. Only invalid arguments and
+missing or wrong access keys (`-1`, `-2`) are reported on stderr instead. Nothing else goes to stdout: the prompts of
+`--ask-can` and `--ask-mrz`, the notices and the trace of [`--verbose`](#verbose-mode---verbose) go to stderr.
 
 The three formats carry the same content, built from one tree of fields: the text has a line per field,
 the JSON an object, the XML an element.
@@ -691,9 +691,9 @@ covered by `--share`.
 
 ## Verbose mode (`--verbose`)
 
-Without `--verbose` the tool prints nothing besides the result, except for a few notices on stderr: what it
-waits for, another program that is using the document, and a reader that takes more than 15
-seconds to open the card or to give its answer. With it, stderr gets the progress of
+Without `--verbose` the tool prints nothing besides the result, except for the prompts of `--ask-can` and
+`--ask-mrz` and a few notices, on stderr: what it waits for, another program that is using the document, and a reader
+that takes more than 15 seconds to open the card or to give its answer. With it, stderr gets the progress of
 each step and every APDU exchange (command and response, with the status word and its meaning) and
 protocol step logged by the library, color-coded: requests, successful responses, warnings and errors.
 For example:
@@ -775,6 +775,8 @@ without reflection).
 | `nMRTD.Cli/DataGroupFields.cs` | The parsed data group information (`--include-information`) |
 | `nMRTD.Cli/ReadReport.cs` | The result and the failed checks |
 | `nMRTD.Cli/ReportOutput.cs` | Text, JSON and XML output, and `--share` |
+| `nMRTD.Cli/SafeText.cs` | The escapes for control characters in the text that comes from the chip |
+| `nMRTD.Cli/WaitNoticeCardService.cs` | The notice when the card or the reader does not answer for 15 seconds |
 | `nMRTD.Cli/KeyDescription.cs` | Key algorithms and sizes in the result (`DH [2048 bit]`, `RSA [1024 bit]`, `EC [brainpoolP256r1]`) |
 
 The checks on the document (Passive, Chip and Active Authentication, `--csca`) are in the library, in

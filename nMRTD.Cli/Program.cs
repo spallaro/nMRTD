@@ -222,8 +222,12 @@ static void PrintUsage()
           -30 communication error, -31 unexpected error,
           -40 data group hash mismatch, -41 invalid EF.SOD signature, -42 Document Signer not trusted,
           -46 Document Signer revoked (CRL in the --csca path),
+          -47 CSCA of another state than the document's,
           -43 Chip Authentication failed, -44 Active Authentication failed,
-          -45 Chip/Active Authentication with a key not covered by EF.SOD.
+          -45 Chip/Active Authentication with a key not covered by EF.SOD,
+          -49 data group listed in EF.SOD but not given, -51 data group not listed in EF.SOD,
+          -50 Chip/Active Authentication not completed or not verifiable,
+          -48 Passive Authentication not completed.
         When several checks fail, the code is the first in this list. See CLI.md.
         """);
 }
