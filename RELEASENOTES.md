@@ -12,6 +12,8 @@ Based on JMRTD 0.8.12-SNAPSHOT (`157b0f1b`) and SCUBA 0.1.2.
 - **`FaceImageInformation2DBlock.GetImageDataFormatCode()` returns a nullable value** (breaking change): `null` if the
   format code is unknown or there is none, where it threw an `InvalidOperationException`. From JMRTD `ad2ae19b`.
 - The comments in the code refer to Doc 9303, 8th edition, and to Release 14 of its Supplement.
+- The NuGet package declares its license as `LGPL-3.0-or-later`, which tools can read, and has the text of the LGPL with
+  the GPL it refers to. The license does not change.
 
 ### Fixed
 

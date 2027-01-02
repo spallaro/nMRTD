@@ -52,7 +52,7 @@
     <Authors>Sebastiano Pallaro</Authors>
     <Copyright>(C) 2026 Sebastiano Pallaro</Copyright>
     <PackageTags>mrtd emrtd epassport eid</PackageTags>
-    <PackageLicenseFile>LICENSE</PackageLicenseFile>
+    <PackageLicenseExpression>LGPL-3.0-or-later</PackageLicenseExpression>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageIcon>nMRTD.png</PackageIcon>
     <RepositoryUrl>https://github.com/spallaro/nMRTD</RepositoryUrl>
@@ -91,7 +91,9 @@
   </ItemGroup>
 
   <ItemGroup>
-    <None Include="..\LICENSE" Pack="true" PackagePath="\" />
+    <!-- The text of the LGPL with the GPL it refers to, as in the SPDX list, so that tools recognize it.
+         The LICENSE of the repository has the LGPL only, as GitHub expects. -->
+    <None Include="LICENSE.txt" Pack="true" PackagePath="\" />
     <!-- nuget.org shows a shorter README without badges or HTML; the full one is on GitHub. -->
     <None Include="..\README-NUGET.md" Pack="true" PackagePath="\README.md" />
     <None Include="..\nMRTD.png" Pack="true" PackagePath="\" />
