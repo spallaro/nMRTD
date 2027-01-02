@@ -38,6 +38,12 @@ public sealed class CliOptions
 
     public string? DateOfExpiry { get; private set; }
 
+    /// <summary>Ask for the CAN (<c>--ask-can</c>), see <see cref="AskAccessKey"/>.</summary>
+    public bool AskCan { get; private set; }
+
+    /// <summary>Ask for the MRZ access key (<c>--ask-mrz</c>), see <see cref="AskAccessKey"/>.</summary>
+    public bool AskMrz { get; private set; }
+
     public string? Reader { get; private set; }
 
     /// <summary>Wait for a reader and a document, instead of failing when there is none (<c>--no-wait</c>).</summary>
@@ -60,6 +66,28 @@ public sealed class CliOptions
 
     /// <summary>A problem with the arguments: its exit code and message.</summary>
     public sealed record Problem(int ExitCode, string Message);
+
+    /// <summary>Asks for the access key, with <c>--ask-can</c> or <c>--ask-mrz</c>.</summary>
+    /// <returns><c>null</c>, or the problem with the answers</returns>
+    public Problem? AskAccessKey(AccessKeyPrompt prompt)
+    {
+        try
+        {
+            if (AskCan)
+            {
+                Can = prompt.AskCan();
+            }
+            else if (AskMrz)
+            {
+                (DocumentNumber, DateOfBirth, DateOfExpiry) = prompt.AskMrz();
+            }
+            return null;
+        }
+        catch (InvalidAccessKeyException e)
+        {
+            return new Problem(e.ExitCode, e.Message);
+        }
+    }
 
     /// <summary>Parses and checks the arguments.</summary>
     /// <returns>the options, or the problem with the arguments</returns>
@@ -133,6 +161,12 @@ public sealed class CliOptions
                     case "--doe":
                         options.DateOfExpiry = Value();
                         break;
+                    case "--ask-can":
+                        options.AskCan = true;
+                        break;
+                    case "--ask-mrz":
+                        options.AskMrz = true;
+                        break;
                     case "--reader":
                         options.Reader = Value();
                         break;
@@ -164,13 +198,17 @@ public sealed class CliOptions
             return (options, null);
         }
 
+        bool hasMrzOption = (options.DocumentNumber ?? options.DateOfBirth ?? options.DateOfExpiry) != null;
         string? conflict = (outputJson, outputXml, pace, bac) switch
         {
             (true, true, _, _) => "--output-json and --output-xml cannot be combined.",
             (_, _, true, true) => "--pace and --bac cannot be combined.",
             _ when wait && !options.Wait => "--wait and --no-wait cannot be combined.",
-            _ when bac && options.Can != null => "--bac needs the MRZ access key (--doc, --dob, --doe): a CAN can only be used for PACE.",
-            _ when options.Can != null && (options.DocumentNumber ?? options.DateOfBirth ?? options.DateOfExpiry) != null
+            _ when bac && (options.Can != null || options.AskCan) => "--bac needs the MRZ access key (--doc, --dob, --doe, or --ask-mrz): a CAN can only be used for PACE.",
+            _ when options.AskCan && options.AskMrz => "--ask-can and --ask-mrz are alternatives.",
+            _ when (options.AskCan || options.AskMrz) && (options.Can != null || hasMrzOption)
+                => "--ask-can and --ask-mrz ask for the access key: they cannot be combined with --can, --doc, --dob or --doe.",
+            _ when options.Can != null && hasMrzOption
                 => "--can and the MRZ access key (--doc, --dob, --doe) are alternatives.",
             _ when options.Share && options.IncludeRaw => "--share leaves out the data group contents, so it cannot be combined with --include-raw.",
             _ when options.SkipPassiveAuthentication && options.CscaPath != null
@@ -183,10 +221,11 @@ public sealed class CliOptions
         }
 
         bool completeMrz = options.DocumentNumber != null && options.DateOfBirth != null && options.DateOfExpiry != null;
-        if (options.Can == null && !completeMrz)
+        if (options.Can == null && !completeMrz && !options.AskCan && !options.AskMrz)
         {
             return (null, new Problem(ExitCodes.MissingAccessKey,
-                "An access key is needed: --can <CAN>, or the MRZ access key --doc <number> --dob <yyMMdd> --doe <yyMMdd>."));
+                "An access key is needed: --can <CAN>, or the MRZ access key --doc <number> --dob <yyMMdd> --doe <yyMMdd>. "
+                + "With --ask-can or --ask-mrz the tool asks for it."));
         }
 
         options.Format = outputJson ? OutputFormat.Json : outputXml ? OutputFormat.Xml : OutputFormat.Text;

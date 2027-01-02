@@ -221,7 +221,7 @@ the parsed data groups and their images on request, and the exit code is negativ
 problem (a failed check, a rejected access key, no reader...).
 
 ```bash
-dotnet run --project nMRTD.Cli -f net10.0 -- --can 123456
+dotnet run --project nMRTD.Cli -f net10.0 -- --ask-can
 dotnet run --project nMRTD.Cli -f net10.0 -- --doc L898902C3 --dob 740812 --doe 120415 --csca ./csca --output-json > result.json
 dotnet run --project nMRTD.Cli -f net10.0 -- --can 123456 --include-information --share --output-json
 ```
@@ -231,6 +231,8 @@ Native AOT publishing and troubleshooting.
 
 > **Personal data:** with `--include-information` or `--include-raw` the result contains the holder's
 > personal data and photo, and so does the `--verbose` trace. Use `--share` for a result to share.
+> The shell saves an access key given with `--can`, `--doc`, `--dob` and `--doe` in its history: `--ask-can` and
+> `--ask-mrz` ask for it instead.
 
 ## Tested documents
 
@@ -275,8 +277,8 @@ connect to the one in the current CRL.
 > and photos:*
 >
 > ```bash
-> nMRTD.Cli --can <CAN> --share
-> nMRTD.Cli --doc <number> --dob <yyMMdd> --doe <yyMMdd> --bac --share
+> nMRTD.Cli --ask-can --share
+> nMRTD.Cli --ask-mrz --bac --share
 > ```
 
 ## Tests

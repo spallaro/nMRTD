@@ -49,6 +49,10 @@ From the repository root:
 # List the PC/SC readers
 dotnet run --project nMRTD.Cli -f net10.0 -- --list-readers
 
+# Ask for the access key, without showing it: the Card Access Number, or the document number and the dates
+dotnet run --project nMRTD.Cli -f net10.0 -- --ask-can
+dotnet run --project nMRTD.Cli -f net10.0 -- --ask-mrz
+
 # Card Access Number (PACE)
 dotnet run --project nMRTD.Cli -f net10.0 -- --can 123456
 
@@ -75,12 +79,25 @@ The result is written in UTF-8. In Windows PowerShell 5.1, `>` re-encodes the ou
 characters outside ASCII through the console code page); to keep the bytes, redirect in `cmd`
 (`cmd /c "nMRTD.Cli.exe --can 123456 --output-json > result.json"`) or use PowerShell 7.
 
-The access key is always given on the command line: the tool never prompts.
+> **The access key on the command line is saved.** `--can`, `--doc`, `--dob` and `--doe` hold personal data, and the shell
+> keeps each command in its history, in clear text: PowerShell in the file that
+> `(Get-PSReadLineOption).HistorySavePath` shows, bash in `~/.bash_history`. While the tool runs, other programs can see
+> its command line too. For a real document use `--ask-can` or `--ask-mrz`, and delete the commands already saved.
+
+With `--ask-can` and `--ask-mrz` the tool asks for the access key on stderr, shows an asterisk for each character, and asks
+again for a value that is not valid. If the input is redirected, it reads the same values from it, one on each line and
+in the same order, without prompts: a missing value ends with exit code `-2`, and one that is not valid with `-1`. Some
+terminals, such as mintty without ConPTY, look like a redirected input: there the tool waits without a prompt, and what is
+typed is shown.
+
+Without one of these options the tool never prompts.
 
 ## Options
 
 | Option | Meaning |
 |---|---|
+| `--ask-can` | Ask for the Card Access Number, without showing it: as `--can`, but it does not stay in the history of the shell. |
+| `--ask-mrz` | Ask for the document number, the date of birth and the date of expiry, without showing them: as `--doc`, `--dob` and `--doe`. |
 | `--can <CAN>` | Card Access Number: the access key for PACE. It cannot be used for BAC. |
 | `--doc <number>` | Document number, without the check digit (MRZ access key). |
 | `--dob <yyMMdd>` | Date of birth of the holder (MRZ access key). |
@@ -104,13 +121,14 @@ The access key is always given on the command line: the tool never prompts.
 Without `--output-json` or `--output-xml` the result is human readable text.
 
 - `--can` and the MRZ options (`--doc`, `--dob`, `--doe`) are alternatives; the three MRZ options go
-  together.
+  together. `--ask-can` or `--ask-mrz` take their place.
 - Without `--pace` or `--bac`, the tool uses PACE and falls back to BAC when the document has no PACE
   (see [Access control](#1-access-control-pace-or-bac)).
 - These combinations are rejected (exit code `-1`): `--output-json` with `--output-xml`, `--pace` with
   `--bac`, `--bac` with `--can`, `--can` with an MRZ option, `--share` with `--include-raw` (the raw data
   groups hold all the personal data), `--skip-passive-authentication` with `--csca` (the Document Signer
-  certificate is in EF.SOD), `--wait` with `--no-wait`.
+  certificate is in EF.SOD), `--wait` with `--no-wait`, `--ask-can` with `--ask-mrz` or `--bac`, and either of the two with
+  `--can`, `--doc`, `--dob` or `--doe`.
 - `--help` and `--list-readers` need no access key; any other run without one ends with exit code `-2`.
 
 ## What it does
@@ -703,6 +721,9 @@ With `--include-information` the result contains the holder's personal data and 
 (under secure messaging, encrypted). Do not share these unredacted: use `--share` to produce a result
 to share, for example to report a document in the README's *Tested documents*.
 
+`--share` is about the result only: an access key on the command line stays in the history of the shell. Use `--ask-can` or
+`--ask-mrz` (see [Running it](#running-it)), and do not copy the command together with the result.
+
 ## Native AOT
 
 The tool publishes as a Native AOT executable for `net8.0` and `net10.0`:
@@ -744,9 +765,12 @@ without reflection).
 
 | File | Content |
 |---|---|
-| `nMRTD.Cli/Program.cs` | The run: CSCA loading, reader, logging, help |
+| `nMRTD.Cli/Program.cs` | The start: CSCA loading, `--no-wait`, Ctrl+C, logging, help |
+| `nMRTD.Cli/DocumentRun.cs` | The wait for the document, its messages, and the exit code of what stops the reading |
 | `nMRTD.Cli/CliOptions.cs` | The options and their combinations |
+| `nMRTD.Cli/AccessKeyPrompt.cs` | The prompts of `--ask-can` and `--ask-mrz` |
 | `nMRTD.Cli/ExitCodes.cs` | The exit codes |
+| `nMRTD.Cli/LogEventWriter.cs` | The APDU trace of `--verbose` |
 | `nMRTD.Cli/DocumentReader.cs` | The reading flow: access control, data groups, Passive, Chip and Active Authentication |
 | `nMRTD.Cli/DataGroupFields.cs` | The parsed data group information (`--include-information`) |
 | `nMRTD.Cli/ReadReport.cs` | The result and the failed checks |

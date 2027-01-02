@@ -18,6 +18,8 @@ code it is based on.
     parameters of `PassportService`. All have a default.
 - **`PcscCardService(readerName, isExclusive)`**, for exclusive access without `PcscDocumentReader`.
 - **CLI: `--shared`**, for the shared access of the earlier versions.
+- **CLI: `--ask-can` and `--ask-mrz`** ask for the access key and do not show it. With `--can`, `--doc`, `--dob` and `--doe`,
+  which do not change, the shell saves it in its history.
 
 ### Changed
 

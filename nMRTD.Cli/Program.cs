@@ -14,11 +14,8 @@
 // nMRTD.Cli: reads and checks an electronic travel document through a PC/SC reader with the nMRTD library.
 // Not a port of any JMRTD Java source. See CLI.md for the documentation.
 
-using System.Globalization;
-
 using nMRTD;
 using nMRTD.Cli;
-using nMRTD.Logging;
 using nMRTD.SmartCards;
 using nMRTD.Verification;
 
@@ -29,9 +26,7 @@ static int Run(string[] args)
     (CliOptions? options, CliOptions.Problem? problem) = CliOptions.Parse(args);
     if (problem != null)
     {
-        Console.Error.WriteLine($"Error: {problem.Message}");
-        Console.Error.WriteLine("Use --help for the options.");
-        return problem.ExitCode;
+        return PrintProblem(problem);
     }
     if (options!.Help)
     {
@@ -68,6 +63,11 @@ static int Run(string[] args)
         log.WriteLine($"Loaded {trustStore.Certificates.Count} trusted CSCA certificate(s) and {trustStore.Crls.Count} certificate revocation list(s) from {options.CscaPath}.");
     }
 
+    if (options.AskAccessKey(AccessKeyPrompt.OnConsole()) is { } accessKeyProblem)
+    {
+        return PrintProblem(accessKeyProblem);
+    }
+
     string? readerName = options.Reader;
     if (!options.Wait)
     {
@@ -92,17 +92,6 @@ static int Run(string[] args)
         readerName ??= readers[0];
     }
 
-    var report = new ReadReport();
-    report.Environment.Reader = readerName;
-    DocumentReaderState? state = null;
-    var documentReader = new PcscDocumentReader(new PcscDocumentReaderOptions
-    {
-        ReaderName = readerName,
-        WaitForDocument = options.Wait,
-        ExclusiveAccess = !options.Shared,
-        CardServiceWrapper = service => new WaitNoticeCardService(service, Console.Error, WaitNoticeCardService.DefaultDelay),
-    });
-
     using var cancellation = new CancellationTokenSource();
     ConsoleCancelEventHandler onCancel = (_, e) =>
     {
@@ -111,105 +100,27 @@ static int Run(string[] args)
         e.Cancel = !cancellation.IsCancellationRequested;
         cancellation.Cancel();
     };
-    documentReader.StateChanged += status =>
+    var run = new DocumentRun(options, readerName, trustStore, log, Console.Error)
     {
-        // The messages go to stderr, as stdout carries the result alone.
-        switch (status.State)
-        {
-            case DocumentReaderState.NoReader when options.Wait:
-                Console.Error.WriteLine(options.Reader is null
-                    ? "Waiting for a PC/SC reader to be connected... (Ctrl+C to stop)"
-                    : $"Waiting for the reader \"{options.Reader}\" to be connected... (Ctrl+C to stop)");
-                break;
-            case DocumentReaderState.WaitingForDocument when options.Wait:
-                Console.Error.WriteLine("Place the document on the reader... (Ctrl+C to stop)");
-                break;
-            case DocumentReaderState.NotResponding when options.Wait:
-                Console.Error.WriteLine("The document does not answer: move it, or take it off and put it back... (Ctrl+C to stop)");
-                break;
-            case DocumentReaderState.InUse:
-                Console.Error.WriteLine(
-                    "Another program is using the document. Trying again until it is free... (Ctrl+C to stop; --shared to share it)");
-                break;
-            case DocumentReaderState.DocumentDetected:
-                // From here on Ctrl+C ends the tool, as usual.
-                Console.CancelKeyPress -= onCancel;
-                log.WriteLine($"Connected to the document on {status.ReaderName}{(options.Shared ? " (shared)" : "")}.");
-                break;
-        }
-        if (status.State != DocumentReaderState.Failed)
-        {
-            state = status.State;
-        }
+        Trace = options.Verbose ? new LogEventWriter(Console.Error).Write : null,
+        // From there on Ctrl+C ends the tool, as usual.
+        DocumentDetected = () => Console.CancelKeyPress -= onCancel,
     };
-    if (options.Verbose)
-    {
-        documentReader.Progress += WriteProgress;
-    }
 
     Console.CancelKeyPress += onCancel;
-    try
-    {
-        documentReader.Read(session =>
-        {
-            if (options.Verbose)
-            {
-                session.Service.AddLogListener(new DelegateLogListener(WriteLogEvent));
-            }
-            var reader = new DocumentReader(session.Service, log) { TrustStore = trustStore, FileReader = session.ReadFile };
-            report = reader.Report;
-            report.Environment.Reader = session.ReaderName;
-            reader.Read(options.Credentials, options.AccessMode, options.SkipPassiveAuthentication);
-        }, cancellation.Token);
-    }
-    catch (OperationCanceledException)
-    {
-        report.FailureExitCode = ExitCodes.WaitCancelled;
-        report.Error = "The wait for the document was stopped.";
-    }
-    catch (ReadFailure e)
-    {
-        report.FailureExitCode = e.ExitCode;
-        report.Error = e.Message;
-    }
-    catch (CardServiceException e) when (state == DocumentReaderState.NoReader)
-    {
-        report.FailureExitCode = ExitCodes.ReaderNotFound;
-        report.Error = e.Message;
-    }
-    catch (CardServiceException e) when (state is not (DocumentReaderState.DocumentDetected or DocumentReaderState.Reading))
-    {
-        report.FailureExitCode = ExitCodes.CardNotConnected;
-        report.Error = $"The card could not be connected (is it on the reader?): {e.Message}";
-    }
-    catch (CardServiceException e)
-    {
-        report.FailureExitCode = ExitCodes.CommunicationError;
-        report.Error = $"Card communication error: {e.Message}";
-    }
-    catch (Exception e)
-    {
-        report.FailureExitCode = ExitCodes.UnexpectedError;
-        report.Error = $"Unexpected error: {e.GetType().Name}: {e.Message}";
-    }
-    finally
-    {
-        Console.CancelKeyPress -= onCancel;
-    }
+    ReadReport report = run.Run(cancellation.Token);
+    Console.CancelKeyPress -= onCancel;
 
     WriteReport(report, options);
     return report.ExitCode();
 }
 
-/// <summary>The progress of the longer files, at each quarter, for --verbose.</summary>
-static void WriteProgress(DocumentReadProgress progress)
+/// <summary>A problem with the arguments or with the answers about the access key.</summary>
+static int PrintProblem(CliOptions.Problem problem)
 {
-    const int Quarters = 4;
-    long before = Math.Max(0, progress.FileBytes - PassportService.DefaultMaxBlocksize) * Quarters / progress.FileLength;
-    if (progress.FileLength > 10 * PassportService.DefaultMaxBlocksize && progress.FileBytes * Quarters / progress.FileLength > before)
-    {
-        Console.Error.WriteLine($"  File {progress.Fid:X4}: {progress.FileBytes} of {progress.FileLength} bytes.");
-    }
+    Console.Error.WriteLine($"Error: {problem.Message}");
+    Console.Error.WriteLine("Use --help for the options.");
+    return problem.ExitCode;
 }
 
 /// <summary>A problem before the card is read: the report in the chosen format on stdout, with the message in its
@@ -263,15 +174,21 @@ static void PrintUsage()
         nMRTD.Cli -- reads and checks an electronic travel document through a PC/SC reader.
 
         Usage:
+          nMRTD.Cli --ask-can [options]
+          nMRTD.Cli --ask-mrz [options]
           nMRTD.Cli --can <CAN> [options]
           nMRTD.Cli --doc <number> --dob <yyMMdd> --doe <yyMMdd> [options]
           nMRTD.Cli --list-readers
 
         Access:
+          --ask-can                      Ask for the Card Access Number, without showing it
+          --ask-mrz                      Ask for the document number and the dates, without showing them
           --can <CAN>                    Card Access Number (PACE only)
           --doc <number>                 Document number, without check digit (MRZ access key)
           --dob <yyMMdd>                 Date of birth (MRZ access key)
           --doe <yyMMdd>                 Date of expiry (MRZ access key)
+                                         The shell saves --can, --doc, --dob and --doe in its history, with
+                                         their values: --ask-can and --ask-mrz avoid it
           --pace                         Use PACE only (default: PACE, or BAC if the document has no PACE)
           --bac                          Use BAC only (needs the MRZ access key)
           --reader <name>                PC/SC reader to use (default: the first one with a document;
@@ -310,106 +227,3 @@ static void PrintUsage()
         When several checks fail, the code is the first in this list. See CLI.md.
         """);
 }
-
-/// <summary>Short human-readable status line to print next to the raw status word hex in
-/// <see cref="WriteLogEvent"/>. Covers a handful of well-known ISO 7816-4 / ICAO 9303 status words plus a
-/// couple of range-based guesses (<c>61xx</c>/<c>63xx</c>); not exhaustive -- falls back to a generic
-/// "Error" for anything else, or the empty string if <paramref name="sw"/> could not be parsed at all.</summary>
-static string DescribeStatusWord(int sw) => sw switch
-{
-    0x9000 => "OK",
-    0x6700 => "Wrong length",
-    0x6982 => "Security status not satisfied",
-    0x6985 => "Conditions of use not satisfied",
-    0x6986 => "Command not allowed",
-    0x6988 => "SM data objects incorrect",
-    0x6A80 => "Incorrect parameters in data field",
-    0x6A82 => "File not found",
-    0x6A88 => "Referenced data not found",
-    0x6D00 => "Instruction not supported",
-    0x6E00 => "Class not supported",
-    0x6F00 => "Unknown error",
-    -1 => "",
-    _ when (sw & 0xFF00) == 0x6100 => "More data available",
-    _ when (sw & 0xFF00) == 0x6300 => "Verification failed",
-    _ => "Error",
-};
-
-/// <summary>Extracts the 4 hex digits following <c>"SW="</c> in an APDU response trace message (see
-/// <c>SecureMessagingAPDUSender.LogApduExchange</c>), or <c>-1</c> if not found/parseable.</summary>
-static int ExtractStatusWord(string message)
-{
-    int index = message.IndexOf("SW=", StringComparison.Ordinal);
-    if (index < 0 || index + 7 > message.Length)
-    {
-        return -1;
-    }
-
-    return int.TryParse(message.AsSpan(index + 3, 4), System.Globalization.NumberStyles.HexNumber, CultureInfo.InvariantCulture, out int sw) ? sw : -1;
-}
-
-/// <summary>
-/// Prints a <see cref="LogEvent"/> raised by the library (via <c>PassportService.AddLogListener</c>) to
-/// stderr in real time, color-coded and formatted so a request is visually distinct from its response, and
-/// both are visually distinct from a plain protocol-step message or an error. Used only when
-/// <c>--verbose</c> is given -- see <see cref="Run"/>. The two APDU cases rely on the fixed
-/// <c>"--&gt; "</c>/<c>"&lt;-- "</c> markers that <c>SecureMessagingAPDUSender.LogApduExchange</c>
-/// documents as part of its message format specifically so a listener like this one can tell them apart.
-/// </summary>
-static void WriteLogEvent(LogEvent logEvent)
-{
-    using var error = new SafeTextWriter(Console.Error);
-    ConsoleColor previousColor = Console.ForegroundColor;
-    string time = logEvent.Timestamp.ToString("HH:mm:ss.fff", CultureInfo.InvariantCulture);
-    try
-    {
-        if (logEvent.Category == "APDU" && logEvent.Message.StartsWith("--> ", StringComparison.Ordinal))
-        {
-            Console.ForegroundColor = ConsoleColor.DarkCyan;
-            error.WriteLine($"  {time}  -> {logEvent.Message[4..]}");
-            return;
-        }
-
-        if (logEvent.Category == "APDU" && logEvent.Message.StartsWith("<-- ", StringComparison.Ordinal))
-        {
-            int sw = ExtractStatusWord(logEvent.Message);
-            Console.ForegroundColor = sw == 0x9000 ? ConsoleColor.Green
-                : (sw & 0xFF00) is 0x6100 or 0x6300 ? ConsoleColor.Yellow
-                : ConsoleColor.Red;
-            string description = DescribeStatusWord(sw);
-            string suffix = description.Length == 0 ? string.Empty : $"  ({description})";
-            error.WriteLine($"  {time}  <- {logEvent.Message[4..]}{suffix}");
-            return;
-        }
-
-        switch (logEvent.Level)
-        {
-            case LogLevel.Error:
-                Console.ForegroundColor = ConsoleColor.Red;
-                error.WriteLine($"  {time}  [{logEvent.Category}] ERROR: {logEvent.Message}");
-                for (Exception? e = logEvent.Exception; e != null; e = e.InnerException)
-                {
-                    error.WriteLine($"  {time}      {(e == logEvent.Exception ? "->" : "caused by")} {e.GetType().Name}: {e.Message}");
-                }
-                break;
-            case LogLevel.Warning:
-                Console.ForegroundColor = ConsoleColor.Yellow;
-                error.WriteLine($"  {time}  [{logEvent.Category}] WARN: {logEvent.Message}");
-                break;
-            case LogLevel.Information:
-                Console.ForegroundColor = ConsoleColor.White;
-                error.WriteLine($"  {time}  [{logEvent.Category}] {logEvent.Message}");
-                break;
-            case LogLevel.Debug:
-            default:
-                Console.ForegroundColor = ConsoleColor.DarkGray;
-                error.WriteLine($"  {time}  [{logEvent.Category}] {logEvent.Message}");
-                break;
-        }
-    }
-    finally
-    {
-        Console.ForegroundColor = previousColor;
-    }
-}
-
