@@ -22,7 +22,7 @@ namespace nMRTD;
 public interface IApduLevelPaceCapable
 {
     /// <summary>
-    /// The MSE AT APDU for PACE, see ICAO TR-SAC-1.01, Section 3.2.1, BSI TR 03110 v2.03 B11.1.
+    /// The MSE AT APDU for PACE, see Doc 9303-11 (8th ed.), 4.4.4.1, BSI TR 03110 v2.03 B11.1.
     /// </summary>
     /// <remarks>Caller is (for now) responsible for prefixing the byte[] params with specified tags.</remarks>
     /// <param name="wrapper">secure messaging wrapper</param>

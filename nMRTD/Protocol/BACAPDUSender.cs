@@ -198,7 +198,10 @@ public class BACAPDUSender : IApduLevelBacCapable
                 byte[] responseApduBytes = responseApdu.GetBytes();
                 int sw = responseApdu.Sw;
 
-                /* Some MRTDs apparently don't support 40 here, try again with 0. See R2-p1_v2_sIII_0035 (and other issues). */
+                /*
+                 * Some MRTDs apparently don't support 40 here, try again with 0. Doc 9303-11 (8th ed.), 4.3.4.2 doesn't
+                 * specify Le (clarified in Supplement Release 14, R2-p1_v2_sIII_0035: MRTDs should accept both).
+                 */
                 if (sw != Iso7816.SwNoError)
                 {
                     le = 0; /* 0 means ne is max 256 (0xFF). */
@@ -220,7 +223,7 @@ public class BACAPDUSender : IApduLevelBacCapable
                 /*
                  * The response is E_IC || M_IC, with E_IC = E(K_Enc, RND.IC || RND.IFD || K.IC).
                  * Check the checksum M_IC of E_IC, decrypt E_IC, and check that RND.IFD was returned
-                 * (Doc 9303 - Part 11, 4.3.1, step 4).
+                 * (Doc 9303-11 (8th ed.), 4.3.1, step 4).
                  */
                 _mac.Init(kMac);
                 byte[] paddedCryptogram = Util.Pad(responseApduBytes, 0, 32, 8);

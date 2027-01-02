@@ -14,8 +14,8 @@
 namespace nMRTD.Lds.Icao;
 
 /// <summary>
-/// Port of <c>org.jmrtd.lds.icao.DG13File</c> (JMRTD 0.8.11, be9b4459): the EF_DG13 file, optional details (Doc 9303
-/// Part 10, 4.7.13). Its content is defined by the issuer, so it is kept as raw bytes: the value of the <c>6D</c> data
+/// Port of <c>org.jmrtd.lds.icao.DG13File</c> (JMRTD 0.8.11, be9b4459): the EF_DG13 file, optional details
+/// (Doc 9303-10 (8th ed.), 4.7.13, Table 75). Its content is defined by the issuer, so it is kept as raw bytes: the value of the <c>6D</c> data
 /// object.
 /// </summary>
 public class DG13File : DataGroup

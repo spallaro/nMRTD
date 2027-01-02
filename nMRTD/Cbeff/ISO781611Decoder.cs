@@ -116,7 +116,8 @@ public class ISO781611Decoder<B> where B : BiometricDataBlock
             result.Add(ReadBit(inputStream, i)!);
         }
 
-        /* TODO: possibly more content, e.g. 0x53 tag with random as per ICAO 9303 Supplement R7-p1_v2_sIII_0057 */
+        /* TODO: possibly more content, e.g. 0x53 tag with random as per Doc 9303-10 (8th ed.), 4.7.3.2.2
+         * (DG3) and 4.7.4.2.2 (DG4). */
 
         return result;
     }

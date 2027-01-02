@@ -92,12 +92,12 @@ public class DefaultFileSystem : IFileSystemStructured
     }
 
     /// <summary>
-    /// Indicates that the content of a file has no outer tag, such as EF.ATR/INFO or EF.DIR (Doc 9303 Part 10, 3.11.1 and
+    /// Indicates that the content of a file has no outer tag, such as EF.ATR/INFO or EF.DIR (Doc 9303-10 (8th ed.), 3.11.1 and
     /// 3.11.2), so that its length cannot be taken from the first tag. EF.CVCA has no outer tag either, but it is not
     /// registered here: it has a fixed length and is recognized by its first tag (<c>42</c>, a CA reference), because
     /// its file identifier is <c>011C</c> only by default (the TerminalAuthenticationInfo in DG14 can give another one). Such a file is selected with SELECT (not by short file identifier) and
     /// read completely with short READ BINARY commands until the end of the file. Doc 9303 doesn't specify how a chip
-    /// indicates the end of a file; the Supplement to Doc 9303 (Release 11, issue R2-p1_v2_sIII_0039) lists what
+    /// indicates the end of a file; the Supplement to Doc 9303 (Release 14, issue R2-p1_v2_sIII_0039) lists what
     /// ISO/IEC 7816-4 allows, and all of it ends the file here: a short block with <c>9000</c> or <c>6282</c>,
     /// <c>6CXX</c> (then the block is read again with Le = XX), and, when the file ends exactly at a block boundary, an
     /// empty block or a checking error (<c>6282</c>, <c>6BXX</c> or <c>6A86</c>) (JMRTD 0.8.11, 514a7df1).
@@ -421,7 +421,7 @@ public class DefaultFileSystem : IFileSystemStructured
 
     /// <summary>
     /// Sends a READ BINARY for the selected file, and sends it again with Le = XX if the chip answers <c>6CXX</c>, which
-    /// gives the number of bytes left in the file (Supplement to Doc 9303, R2-p1_v2_sIII_0039, case 1c).
+    /// gives the number of bytes left in the file (Supplement to Doc 9303, Release 14, R2-p1_v2_sIII_0039, case 1c).
     /// </summary>
     /// <exception cref="CardServiceException">on error, also if the chip answers <c>6CXX</c> with XX more than
     /// <paramref name="le"/>, or answers <c>6CXX</c> again</exception>
@@ -444,7 +444,7 @@ public class DefaultFileSystem : IFileSystemStructured
 
     /// <summary>
     /// Whether a status word, in answer to a READ BINARY at a block boundary, indicates the end of the file: an end of
-    /// file warning or a checking error about the offset (Supplement to Doc 9303, R2-p1_v2_sIII_0039, case 2). Errors
+    /// file warning or a checking error about the offset (Supplement to Doc 9303, Release 14, R2-p1_v2_sIII_0039, case 2). Errors
     /// about security or secure messaging are not included.
     /// </summary>
     private static bool IsEndOfFileAtBlockBoundary(int sw)

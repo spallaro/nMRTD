@@ -23,7 +23,7 @@ namespace nMRTD.Protocol;
 /// <summary>
 /// Port of <c>org.jmrtd.protocol.DESedeSecureMessagingWrapper</c>: secure messaging wrapper for APDUs
 /// using DESede (3DES) CBC encryption and the ISO 9797-1 MAC algorithm 3 ("retail MAC"), initially based
-/// on Section E.3 of ICAO-TR-PKI.
+/// on Doc 9303-11 (8th ed.), 9.8 and 9.8.6 (formerly TR-PKI 1.1, Annex E.3).
 ///
 /// ADAPTATION: Java's <c>"DESede/CBC/NoPadding"</c>/<c>"ISO9797Alg3Mac"</c> JCA mnemonics (the latter
 /// plain, no explicit padding -- distinct from the <c>"ISO9797ALG3WITHISO7816-4PADDING"</c> mnemonic

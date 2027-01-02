@@ -20,7 +20,7 @@ namespace nMRTD.Lds.Icao;
 
 /// <summary>
 /// Port of <c>org.jmrtd.lds.icao.DG3File</c>: file structure for the EF.DG3 file, based on ISO/IEC 19794-4
-/// and ISO/IEC 39794-4.
+/// and ISO/IEC 39794-4, see Doc 9303-10 (8th ed.), 4.7.3.
 /// </summary>
 public class DG3File : CBEFFDataGroup
 {

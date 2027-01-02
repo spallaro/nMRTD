@@ -61,7 +61,7 @@ public class DG12FileTest
                 0x5F, 0x19, /* L */ 0x18,
                 (byte)'U', (byte)'N', (byte)'I', (byte)'T', (byte)'E', (byte)'D', (byte)' ', (byte)'S', (byte)'T', (byte)'A', (byte)'T', (byte)'E', (byte)'S', (byte)' ', (byte)'O', (byte)'F', (byte)' ', (byte)'A', (byte)'M', (byte)'E', (byte)'R', (byte)'I', (byte)'C', (byte)'A',
                 0x5F, 0x26, /* L */ 0x08,
-                (byte)'2', (byte)'0', (byte)'0', (byte)'2', (byte)'0', (byte)'5', (byte)'3', (byte)'1', /* NOTE: see R7-p1_v2_sIII_0058 */
+                (byte)'2', (byte)'0', (byte)'0', (byte)'2', (byte)'0', (byte)'5', (byte)'3', (byte)'1', /* NOTE: see Doc 9303-10 (8th ed.), 4.7.12 */
                 0x5F, 0x1A, /* L */ 0x0F,
                 (byte)'S', (byte)'M', (byte)'I', (byte)'T', (byte)'H', (byte)'<', (byte)'<', (byte)'B', (byte)'R', (byte)'E', (byte)'N', (byte)'D', (byte)'A', (byte)'<', (byte)'P'
         };
@@ -84,7 +84,7 @@ public class DG12FileTest
                 0x5F, 0x19, /* L */ 0x18,
                 (byte)'U', (byte)'N', (byte)'I', (byte)'T', (byte)'E', (byte)'D', (byte)' ', (byte)'S', (byte)'T', (byte)'A', (byte)'T', (byte)'E', (byte)'S', (byte)' ', (byte)'O', (byte)'F', (byte)' ', (byte)'A', (byte)'M', (byte)'E', (byte)'R', (byte)'I', (byte)'C', (byte)'A',
                 0x5F, 0x26, /* L */ 0x08,
-                (byte)'2', (byte)'0', (byte)'0', (byte)'2', (byte)'0', (byte)'5', (byte)'3', (byte)'1', /* NOTE: see R7-p1_v2_sIII_0058 */
+                (byte)'2', (byte)'0', (byte)'0', (byte)'2', (byte)'0', (byte)'5', (byte)'3', (byte)'1', /* NOTE: see Doc 9303-10 (8th ed.), 4.7.12 */
                 (byte)0xA0, /* L */ 0x15,
                 0x02, 0x01, 0x01,
                 0x5F, 0x1A, /* L */ 0x0F,

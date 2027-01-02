@@ -148,7 +148,7 @@ public class SecureMessagingAPDUSender
         {
             // A plain 67xx (status word only, no secure messaging data objects) is returned as is, so callers can
             // retry with a different length. The wrapped command is taken back: the chip did not count it (for
-            // instance, the reader answered 6700 itself), or it counted it and aborted the session (Doc 9303-11,
+            // instance, the reader answered 6700 itself), or it counted it and aborted the session (Doc 9303-11 (8th ed.),
             // 9.8.3), and then the send sequence counter no longer matters. A protected 67xx is unwrapped like any
             // other protected response, so that its MAC is checked and the send sequence counter stays in step with
             // the chip's. Upstream JMRTD returned every status word matching 67xx (by a mask that also matched

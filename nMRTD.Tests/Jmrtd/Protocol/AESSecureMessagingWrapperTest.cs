@@ -246,9 +246,9 @@ public class AESSecureMessagingWrapperTest
     }
 
     /*
-      * Builds a TR-SAC style protected response APDU (DO'87, DO'99, DO'8E) for
+      * Builds a protected response APDU (DO'87, DO'99, DO'8E; Doc 9303-11 (8th ed.), 9.8.4) for
       * the given send sequence counter, mirroring what AESSecureMessagingWrapper
-      * itself computes: the IV is E(K_Enc, SSC), see ICAO SAC TR Section 4.6.3.
+      * itself computes: the IV is E(K_Enc, SSC), see Doc 9303-11 (8th ed.), 9.8.7.1.
       */
     private static ResponseApdu CreateProtectedResponse(KeyParameter encKey, KeyParameter macKey,
             long ssc, byte[] data, int sw)

@@ -173,7 +173,7 @@ public class DefaultFileSystemTest
         Assert.ThrowsAny<ArgumentException>(() => fileSystem.AddFileWithoutOuterTag(PassportService.EF_ATR_INFO, -1));
     }
 
-    /// <summary>Supplement to Doc 9303, R2-p1_v2_sIII_0039, case 1c: 6CXX gives the number of bytes left.</summary>
+    /// <summary>Supplement to Doc 9303, Release 14, R2-p1_v2_sIII_0039, case 1c: 6CXX gives the number of bytes left.</summary>
     [Theory]
     [InlineData(40)]
     [InlineData(300)]
@@ -191,7 +191,7 @@ public class DefaultFileSystemTest
         Assert.Equal(length % 256, service.Requests[^1].RequestedLength);
     }
 
-    /// <summary>Supplement to Doc 9303, R2-p1_v2_sIII_0039, case 2: an offset at the end of the file gives a checking error.</summary>
+    /// <summary>Supplement to Doc 9303, Release 14, R2-p1_v2_sIII_0039, case 2: an offset at the end of the file gives a checking error.</summary>
     [Theory]
     [InlineData(0x6282)]
     [InlineData(0x6B00)]

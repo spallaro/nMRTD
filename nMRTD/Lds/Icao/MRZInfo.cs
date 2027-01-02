@@ -19,8 +19,8 @@ namespace nMRTD.Lds.Icao;
 
 /// <summary>
 /// Port of <c>org.jmrtd.lds.icao.MRZInfo</c>: the data structure for storing the MRZ information as
-/// found in DG1. Based on ICAO Doc 9303 (Seventh edition) part 4 (TD3), part 5 (TD1), part 6 (TD2), and
-/// part 7 (MRV-A, MRV-B).
+/// found in DG1. Based on ICAO Doc 9303 (8th ed.), part 3 (common specifications), part 4 (TD3), part 5 (TD1),
+/// part 6 (TD2), and part 7 (MRV-A, MRV-B).
 ///
 /// Security note: <see cref="CheckDigit(string)"/> implements the ICAO 9303 7-3-1 check-digit algorithm
 /// exactly as JMRTD does -- this is also the algorithm used to derive the BAC key seed
@@ -49,13 +49,13 @@ public class MRZInfo : AbstractLDSInfo
         /// <summary>Unspecified document type (do not use, choose ID1 or ID3).</summary>
         Unknown,
 
-        /// <summary>MROTD 3 lines of 30 characters, as per part 5.</summary>
+        /// <summary>MROTD 3 lines of 30 characters, as per Doc 9303-5 (8th ed.), 4.2.2.</summary>
         Td1,
 
-        /// <summary>MROTD 2 lines of 36 characters, as per part 6.</summary>
+        /// <summary>MROTD 2 lines of 36 characters, as per Doc 9303-6 (8th ed.), 4.2.2.</summary>
         Td2,
 
-        /// <summary>MRP 2 lines of 44 characters, as per part 4.</summary>
+        /// <summary>MRP 2 lines of 44 characters, as per Doc 9303-4 (8th ed.), 4.2.2.</summary>
         Td3,
 
         /// <summary>MRV type A.</summary>
@@ -105,7 +105,7 @@ public class MRZInfo : AbstractLDSInfo
     private string optionalData1 = null!;
     private string? optionalData2;
 
-    /// <summary>Creates a new 3-line, 30 character (TD1) MRZ compliant with ICAO Doc 9303 (seventh edition) part 5.</summary>
+    /// <summary>Creates a new 3-line, 30 character (TD1) MRZ compliant with Doc 9303-5 (8th ed.), 4.2.2.</summary>
     public static MRZInfo CreateTD1MRZInfo(
         string documentCode,
         string issuingState,
@@ -155,7 +155,7 @@ public class MRZInfo : AbstractLDSInfo
             secondaryIdentifier);
     }
 
-    /// <summary>Creates a new 2-line, 44 character (TD3) MRZ compliant with ICAO Doc 9303 (seventh edition) part 4.</summary>
+    /// <summary>Creates a new 2-line, 44 character (TD3) MRZ compliant with Doc 9303-4 (8th ed.), 4.2.2.</summary>
     public static MRZInfo CreateTD3MRZInfo(string documentCode, string issuingState,
         string primaryIdentifier, string secondaryIdentifier,
         string documentNumber, string nationality, string dateOfBirth,
@@ -175,7 +175,7 @@ public class MRZInfo : AbstractLDSInfo
             secondaryIdentifier);
     }
 
-    /// <summary>Creates a new 2-line, 44 character (MRV-A) MRZ compliant with ICAO Doc 9303 (seventh edition) part 7.</summary>
+    /// <summary>Creates a new 2-line, 44 character (MRV-A) MRZ compliant with Doc 9303-7 (8th ed.), 4.2.2.</summary>
     public static MRZInfo CreateMRVAMRZInfo(string documentCode, string issuingState,
         string primaryIdentifier, string secondaryIdentifier,
         string documentNumber, string nationality, string dateOfBirth,
@@ -195,7 +195,7 @@ public class MRZInfo : AbstractLDSInfo
             secondaryIdentifier);
     }
 
-    /// <summary>Creates a new 2-line, 36 character (MRV-B) MRZ compliant with ICAO Doc 9303 (seventh edition) part 7.</summary>
+    /// <summary>Creates a new 2-line, 36 character (MRV-B) MRZ compliant with Doc 9303-7 (8th ed.), 7.2.2.</summary>
     public static MRZInfo CreateMRVBMRZInfo(string documentCode, string issuingState,
         string primaryIdentifier, string secondaryIdentifier,
         string documentNumber, string nationality, string dateOfBirth,
@@ -593,7 +593,8 @@ public class MRZInfo : AbstractLDSInfo
 
     /// <summary>
     /// Interprets the start of optional data 1 as the remainder of the document number (TD1, TD2), if the document
-    /// number check digit is a filler, see Doc 9303 part 5, note j. The extension consists of the remainder of the
+    /// number check digit is a filler, see Doc 9303-5 (8th ed.), 4.2.2, note j (TD1), and Doc 9303-6 (8th ed.),
+    /// 4.2.2, note j (TD2). The extension consists of the remainder of the
     /// document number (at least one character) followed by the check digit, up to the first filler. Any optional
     /// data after that filler remains in optional data 1. If there is no such extension (for instance, if the
     /// optional data starts with a filler), the MRZ is malformed, and document number, check digit and optional data
@@ -618,7 +619,7 @@ public class MRZInfo : AbstractLDSInfo
 
     /// <summary>
     /// Returns the contents of the optional data field (TD1, TD2) for a document number of more than 9 characters,
-    /// see Doc 9303 part 5, note j: the remainder of the document number, its check digit, and (separated by a
+    /// see Doc 9303-5 (8th ed.), 4.2.2, note j (TD1), and Doc 9303-6 (8th ed.), 4.2.2, note j (TD2): the remainder of the document number, its check digit, and (separated by a
     /// filler) optional data 1, if any. Trailing fillers are not included. As in JMRTD 0.8.10 (5ae69fae).
     /// </summary>
     private string GetExtendedDocumentNumberOptionalData()
@@ -739,18 +740,19 @@ public class MRZInfo : AbstractLDSInfo
         if (isExtendedDocumentNumber)
         {
             /*
-             * If document number has more than 9 character, the 9 principal
-             * character shall be shown in the MRZ in character positions 1 to 9.
+             * If the document number has more than 9 characters, the 9 principal
+             * characters shall be shown in the MRZ in character positions 6 to 14.
              * They shall be followed by a filler character instead of a check
-             * digit to indicate a truncated number. The remaining character of
+             * digit to indicate a truncated number. The remaining characters of
              * the document number shall be shown at the beginning of the field
-             * reserved of optional data element (character position 29 to 35 of
-             * the lower machine readable line) followed by a check digit and a
+             * reserved for optional data elements (character positions 16 to 30 of
+             * the upper machine readable line) followed by a check digit and a
              * filler character.
              *
-             * Corresponds to Doc 9303 (pre-seventh edition) pt 3 vol 1 page V-10 (note j) (FIXED by Paulo Assumcao)
+             * See Doc 9303-5 (8th ed.), 4.2.2, note j (formerly Doc 9303 pt 3 vol 1 page V-10, note j)
+             * (FIXED by Paulo Assumcao).
              *
-             * Also see R3-p1_v2_sIV_0041 in Supplement to Doc 9303, release 11.
+             * Also see Supplement to Doc 9303, Release 14, R3-p1_v2_sIV_0041, about such document numbers in BAC.
              */
             WriteString(documentNumber.Substring(0, 9), outputStream, 9);
             outputStream.WriteByte((byte)'<'); /* NOTE: instead of check digit */
@@ -1154,7 +1156,7 @@ public class MRZInfo : AbstractLDSInfo
         if (documentType == DocumentType.Td3 && optionalData1.Length < 15)
         {
             /*
-             * ICAO Doc 9303 Part 4, TD3 personal number check digit: '<' is only used in place of a
+             * Doc 9303-4 (8th ed.), 4.2.2.2, TD3 personal number check digit: '<' is only used in place of a
              * calculated '0' when the personal number field itself is empty, not whenever it computes to 0.
              */
             bool isPersonalNumberEmpty = EqualsModuloFillerChars(optionalData1, "");
@@ -1217,29 +1219,30 @@ public class MRZInfo : AbstractLDSInfo
     /// <summary>
     /// Determines the document type based on the document code (the first two characters of the MRZ).
     ///
-    /// ICAO Doc 9303 part 3 vol 1 defines MRTDs with 3-line MRZs, in this case the document code starts
-    /// with "A", "C", or "I" according to note j to Section 6.6 (page V-9).
+    /// Doc 9303-5 (8th ed.) defines MRTDs with 3-line MRZs (TD1), in this case the document code starts
+    /// with "A", "C", or "I" according to 4.2.2, note k.
     ///
-    /// ICAO Doc 9303 part 2 defines MRVs with 2-line MRZs, in this case the document code starts with "V".
+    /// Doc 9303-7 (8th ed.) defines MRVs with 2-line MRZs, in this case the document code starts with "V"
+    /// according to 4.2.2 (MRV-A) and 7.2.2 (MRV-B).
     ///
-    /// ICAO Doc 9303 part 1 vol 1 defines MRPs with 2-line MRZs, in this case the document code starts
-    /// with "P" according to Section 9.6 (page IV-15).
+    /// Doc 9303-4 (8th ed.) defines MRPs with 2-line MRZs (TD3), in this case the document code starts
+    /// with "P" according to 4.2.2.1.
     /// </summary>
     private static DocumentType GetDocumentTypeFromDocumentCode(string documentCode)
     {
         if (documentCode.StartsWith('A') || documentCode.StartsWith('C') || documentCode.StartsWith('I'))
         {
-            /* MRTD according to ICAO Doc 9303 (seventh edition) part 5 or 6. NOTE: Could also be TD2. */
+            /* MRTD according to Doc 9303-5 (8th ed.) or Doc 9303-6 (8th ed.). NOTE: Could also be TD2. */
             return DocumentType.Td1;
         }
         if (documentCode.StartsWith('V'))
         {
-            /* MRV according to ICAO Doc 9303 (old) part 2. NOTE: Could also be MRVA. */
+            /* MRV according to Doc 9303-7 (8th ed.). NOTE: Could also be MRVA. */
             return DocumentType.Mrvb;
         }
         if (documentCode.StartsWith('P'))
         {
-            /* MRP according to ICAO Doc 9303 (old) part 1 vol 1 */
+            /* MRP according to Doc 9303-4 (8th ed.). */
             return DocumentType.Td3;
         }
         return DocumentType.Unknown;

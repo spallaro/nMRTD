@@ -193,8 +193,8 @@ public class FingerInfoTest
     }
 
     /*
-      * Doc 9303 says:
-      * - Biometric type (Optional, but mandatory if subtype specified) // FIXME: is this true?
+      * Doc 9303-10 (8th ed.), 4.7.3.1, Table 47 says:
+      * - Biometric type (Optional)
       * - Biometric subtype (Optional for DG2, mandatory for DG3, DG4.)
       * - Creation date and time (Optional)
       * - Validity period (from through) (Optional)
@@ -261,7 +261,7 @@ public class FingerInfoTest
     {
         StandardBiometricHeader sbh = fingerInfo.GetStandardBiometricHeader();
         byte[] bioSubType = sbh.GetElements()[ISO781611.BIOMETRIC_SUBTYPE_TAG];
-        /* bio sub type is mandatory in DG3 (Doc 9303). */
+        /* bio sub type is mandatory in DG3 (Doc 9303-10 (8th ed.), 4.7.3.1, Table 47). */
         Assert.NotNull(bioSubType);
         Assert.Single(bioSubType);
         List<FingerImageInfo> fingerImageInfos = fingerInfo.GetFingerImageInfos();

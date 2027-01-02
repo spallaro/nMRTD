@@ -114,7 +114,7 @@ public abstract class CBEFFDataGroup : DataGroup
         }
         encoder.Encode(cbeffInfo, outputStream);
 
-        /* NOTE: Supplement to ICAO Doc 9303 R7-p1_v2_sIII_0057. */
+        /* NOTE: Doc 9303-10 (8th ed.), 4.7.3.2.2 (DG3) and 4.7.4.2.2 (DG4). */
         if (ShouldAddRandomDataIfEmpty)
         {
             WriteOptionalRandomData(outputStream);
@@ -215,7 +215,7 @@ public abstract class CBEFFDataGroup : DataGroup
     /// <summary>
     /// Concrete implementations of EAC protected CBEFF DataGroups should call this method at the end of
     /// their <see cref="WriteContent"/> method to add some random data if the record contains zero
-    /// biometric templates. See supplement to ICAO Doc 9303 R7-p1_v2_sIII_0057.
+    /// biometric templates. See Doc 9303-10 (8th ed.), 4.7.3.2.2 (DG3) and 4.7.4.2.2 (DG4).
     /// </summary>
     protected void WriteOptionalRandomData(Stream outputStream)
     {

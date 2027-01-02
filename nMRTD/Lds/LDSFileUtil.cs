@@ -130,7 +130,7 @@ public static class LDSFileUtil
 
     public static SODFile GetSODFile(Stream inputStream) => new(inputStream);
 
-    /// <summary>Finds a file identifier for an ICAO tag. Corresponds to Table A1 in ICAO-TR-LDS_1.7_2004-05-18.</summary>
+    /// <summary>Finds a file identifier for an ICAO tag. Corresponds to Doc 9303-10 (8th ed.), 4.7, Table 38.</summary>
     /// <param name="tag">an ICAO tag (the first byte of the EF)</param>
     /// <returns>a file identifier</returns>
     public static short LookupFIDByTag(int tag) => tag switch
@@ -228,7 +228,7 @@ public static class LDSFileUtil
         _ => throw new FormatException($"Unknown number {number}"),
     };
 
-    /// <summary>Finds an ICAO tag for a file identifier. Corresponds to Table A1 in ICAO-TR-LDS_1.7_2004-05-18.</summary>
+    /// <summary>Finds an ICAO tag for a file identifier. Corresponds to Doc 9303-10 (8th ed.), 4.7, Table 38.</summary>
     /// <param name="fid">a file identifier</param>
     /// <returns>an ICAO tag (first byte of EF)</returns>
     public static short LookupTagByFID(short fid) => fid switch

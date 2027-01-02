@@ -99,7 +99,7 @@ public class ChipAuthenticationPublicKeyInfo : SecurityInfo
     /// <summary>
     /// Encodes the public key. A DH key whose domain parameters include the subgroup order q is encoded
     /// as an X9.42 <c>dhpublicnumber</c> key (RFC 3279: p, g, q and the optional j and validation
-    /// parameters), the form TR-03110 and ICAO Doc 9303-11 refer to; any other key is encoded by Bouncy
+    /// parameters), the form TR-03110 and Doc 9303-11 (8th ed.) refer to; any other key is encoded by Bouncy
     /// Castle as before (a DH key without q as PKCS #3 <c>dhKeyAgreement</c>).
     /// </summary>
     /// <remarks>

@@ -57,7 +57,7 @@ public class PassportServiceATRInfoTest
         Assert.Equal(content, CreatePassportService(service).ReadATRInfo()!.GetEncoded());
     }
 
-    /// <summary>Supplement to Doc 9303, R2-p1_v2_sIII_0039, case 1c: 6CXX on the first block of a 16 byte file.</summary>
+    /// <summary>Supplement to Doc 9303, Release 14, R2-p1_v2_sIII_0039, case 1c: 6CXX on the first block of a 16 byte file.</summary>
     [Fact]
     public void readATRInfo_correctedLe()
     {

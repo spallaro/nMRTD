@@ -18,7 +18,7 @@ namespace nMRTD.Lds.Icao;
 
 /// <summary>
 /// Port of <c>org.jmrtd.lds.icao.DG16File</c> (JMRTD 0.8.11, be9b4459 and 7717b578): the EF_DG16 file, person(s) to
-/// notify (Doc 9303 Part 10, 4.7.16, Tables 80 and 81, example in Appendix A.6).
+/// notify (Doc 9303-10 (8th ed.), 4.7.16, Tables 80 and 81, example in Appendix A.6).
 /// </summary>
 /// <remarks>
 /// The content is the number of templates (<c>02</c>, one byte), followed by one template per person, tagged

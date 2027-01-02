@@ -109,7 +109,7 @@ public class AccessControlEndToEndTests
 
     /// <summary>
     /// PACE run over an existing secure channel (here, after BAC): its commands are protected with the old keys,
-    /// and then secure messaging restarts with the new keys and, by TR-SAC 4.6 / Doc 9303-11, an SSC of 0.
+    /// and then secure messaging restarts with the new keys and, by Doc 9303-11 (8th ed.), 9.8.2, an SSC of 0.
     /// Regression test for the upstream JMRTD bug (PACEProtocol.java:334-338) where the AES wrapper kept the
     /// old wrapper's SSC.
     /// </summary>

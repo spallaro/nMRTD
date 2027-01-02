@@ -18,12 +18,12 @@ namespace nMRTD.Tests.Jmrtd.Protocol;
 /// </remarks>
 public class BACProtocolTest
 {
-    /* ICAO Doc 9303 Part 11 (2021), Appendix D.2 worked example (JMRTD 0.8.11, e43fcf4d). */
+    /* Doc 9303-11 (8th ed.), Appendix D.2 worked example (JMRTD 0.8.11, e43fcf4d). */
     private const string DOCUMENT_NUMBER = "L898902C<";
     private const string DATE_OF_BIRTH = "690806";
     private const string DATE_OF_EXPIRY = "940623";
 
-    /* RND.IC and KIC from ICAO Doc 9303 Part 11 (2021), Appendix D.3. */
+    /* RND.IC and KIC from Doc 9303-11 (8th ed.), Appendix D.3. */
     private static readonly byte[] RND_ICC = TestData.Hex("4608F91988702212");
 
     /* The (fake) chip's contribution to the session key seed. */
@@ -110,7 +110,7 @@ public class BACProtocolTest
     }
 
     /*
-     * The terminal checks that the PICC returned RND.IFD (Doc 9303 - Part 11, 4.3.1, step 4c).
+     * The terminal checks that the PICC returned RND.IFD (Doc 9303-11 (8th ed.), 4.3.1, step 4c).
      */
     [Fact]
     public void testDoBACFailsWhenPICCDoesNotReturnRNDIFD()
@@ -125,7 +125,7 @@ public class BACProtocolTest
     }
 
     /*
-     * The terminal checks the checksum M_IC of the PICC's cryptogram (Doc 9303 - Part 11, 4.3.1, step 4a).
+     * The terminal checks the checksum M_IC of the PICC's cryptogram (Doc 9303-11 (8th ed.), 4.3.1, step 4a).
      */
     [Fact]
     public void testDoBACFailsOnWrongChecksum()

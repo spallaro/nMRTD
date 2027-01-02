@@ -24,7 +24,7 @@ namespace nMRTD.Protocol;
 ///
 /// ADAPTATION / role clarification: despite living alongside the <c>PACEXxxMappingResult</c> data holders
 /// in this file group, this is <em>not</em> itself a mapping-result data holder, and it does not
-/// implement the Generic Mapping point-mapping arithmetic (<c>G' = G*s + H</c>, TR-SAC 1.01 / BSI
+/// implement the Generic Mapping point-mapping arithmetic (<c>G' = G*s + H</c>, Doc 9303-11 (8th ed.), 4.4.3.3 / BSI
 /// TR-03110 4.2.1.1) -- that computation belongs to the not-yet-ported <c>PACEProtocol.java</c>. This
 /// class is purely a two-step (<c>Init</c>/<c>DoPhase</c>, mirroring JCA's <c>javax.crypto.KeyAgreement</c>
 /// shape) EC Diffie-Hellman point-multiplication helper: given a private key and the other party's public

@@ -17,7 +17,7 @@ namespace nMRTD.Lds.Icao;
 
 /// <summary>
 /// Port of <c>org.jmrtd.lds.icao.DG14File</c>: data group 14 stores a set of <see cref="SecurityInfo"/>s
-/// for EAC and PACE, see BSI EAC 1.11 and ICAO TR-SAC-1.01. To us the interesting bits are: the map of
+/// for EAC and PACE, see BSI EAC 1.11, Doc 9303-10 (8th ed.), 4.7.14, and Doc 9303-11 (8th ed.), 9.2. To us the interesting bits are: the map of
 /// public keys (EC or DH), the map of protocol identifiers which should match the key's map (not checked
 /// here!), and the file identifier of the EF.CVCA file.
 ///

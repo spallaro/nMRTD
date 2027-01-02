@@ -31,7 +31,7 @@ namespace nMRTD.Lds;
  */
 
 /// <summary>Port of <c>org.jmrtd.lds.ActiveAuthenticationInfo</c>: a concrete SecurityInfo structure that
-/// stores active authentication info, see TR-LDS-PKI Maintenance V1.0.
+/// stores active authentication info, see Doc 9303-11 (8th ed.), 9.2.4.
 ///
 /// NOTE on a preserved JMRTD quirk: <see cref="CheckFields"/> below rejects a <c>null</c>
 /// <c>signatureAlgorithmOID</c> (every <c>OID.Equals(null)</c> comparison is false, so the "none of the

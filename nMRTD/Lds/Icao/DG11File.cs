@@ -19,7 +19,7 @@ namespace nMRTD.Lds.Icao;
 /// Port of <c>org.jmrtd.lds.icao.DG11File</c>: file structure for the EF.DG11 file. Data group 11
 /// contains additional personal detail(s).
 ///
-/// All fields are optional. See Section 16 of LDS-TR.
+/// All fields are optional. See Doc 9303-10 (8th ed.), 4.7.11, Tables 71 and 72.
 /// <list type="number">
 /// <item>Name of Holder (Primary and Secondary Identifiers, in full)</item>
 /// <item>Other Name(s)</item>
@@ -31,7 +31,7 @@ namespace nMRTD.Lds.Icao;
 /// <item>Profession</item>
 /// <item>Title</item>
 /// <item>Personal Summary</item>
-/// <item>Proof of Citizenship [see 14.5.1]</item>
+/// <item>Proof of Citizenship (see Doc 9303-10 (8th ed.), 4.7.11.1)</item>
 /// <item>Number of Other Valid Travel Documents</item>
 /// <item>Other Travel Document Numbers</item>
 /// <item>Custody Information</item>

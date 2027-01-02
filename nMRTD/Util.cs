@@ -212,7 +212,7 @@ public static class Util
         byte[]? keyBytes = null;
         if (string.Equals(cipherAlg, "DESede", StringComparison.OrdinalIgnoreCase) || string.Equals(cipherAlg, "3DES", StringComparison.OrdinalIgnoreCase))
         {
-            /* TR-SAC 1.01, 4.2.1. */
+            /* Doc 9303-11 (8th ed.), 9.7.1.1. */
             switch (keyLength)
             {
                 case 112: /* Fall through. */
@@ -228,7 +228,7 @@ public static class Util
         }
         else if (string.Equals(cipherAlg, "AES", StringComparison.OrdinalIgnoreCase) || cipherAlg.StartsWith("AES", StringComparison.OrdinalIgnoreCase))
         {
-            /* TR-SAC 1.01, 4.2.2. */
+            /* Doc 9303-11 (8th ed.), 9.7.1.2. */
             switch (keyLength)
             {
                 case 128:
@@ -785,7 +785,7 @@ public static class Util
 
     /// <summary>
     /// Encodes a DH public key. With the subgroup order q it is an X9.42 <c>dhpublicnumber</c> key (RFC 3279:
-    /// p, g, q and the optional j and validation parameters), the form TR-03110 and ICAO Doc 9303-11 refer
+    /// p, g, q and the optional j and validation parameters), the form TR-03110 and Doc 9303-11 (8th ed.) refer
     /// to; without q it is a PKCS #3 <c>dhKeyAgreement</c> key (p, g, l).
     /// </summary>
     /// <remarks>
@@ -870,11 +870,11 @@ public static class Util
         return new ECPublicKeyParameters(publicKey.Q, withCofactor);
     }
 
-    /// <summary>Doc 9303-11, 9.5.1: <c>standardizedDomainParameters</c>, <c>bsi-de algorithms(1) 2</c>.</summary>
+    /// <summary>Doc 9303-11 (8th ed.), 9.5.1: <c>standardizedDomainParameters</c>, <c>bsi-de algorithms(1) 2</c>.</summary>
     private const string StandardizedDomainParametersOid = "0.4.0.127.0.7.1.2";
 
     /// <summary>
-    /// Decodes a public key whose algorithm identifier references standardized domain parameters (Doc 9303-11, 9.5.1:
+    /// Decodes a public key whose algorithm identifier references standardized domain parameters (Doc 9303-11 (8th ed.), 9.5.1:
     /// <c>standardizedDomainParameters</c> with the parameter ID as <c>INTEGER</c>), as in a
     /// <c>ChipAuthenticationPublicKeyInfo</c>. The public key is an uncompressed point (ECDH) or a DER encoded
     /// <c>INTEGER</c> (DH). These keys used to be decoded as <c>null</c> (JMRTD 0.8.10, d2b9471c).

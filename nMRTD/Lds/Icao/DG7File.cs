@@ -15,7 +15,8 @@ using nMRTD.Lds;
 
 namespace nMRTD.Lds.Icao;
 
-/// <summary>Port of <c>org.jmrtd.lds.icao.DG7File</c>: file structure for the EF.DG7 file (displayed signature/mark images).</summary>
+/// <summary>Port of <c>org.jmrtd.lds.icao.DG7File</c>: file structure for the EF.DG7 file (displayed signature/mark images),
+/// see Doc 9303-10 (8th ed.), 4.7.7.</summary>
 public class DG7File : DisplayedImageDataGroup
 {
     /// <summary>Constructs a new file from a list of displayed images.</summary>

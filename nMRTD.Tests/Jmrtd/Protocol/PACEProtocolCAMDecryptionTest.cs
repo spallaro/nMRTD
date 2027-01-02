@@ -9,8 +9,8 @@ namespace nMRTD.Tests.Jmrtd.Protocol;
 
 /// <summary>Port of JMRTD's <c>org.jmrtd.protocol.PACEProtocolCAMDecryptionTest</c>.</summary>
 /// <remarks>
-/// Tests for <c>PACEProtocol.decryptChipAuthenticationData</c>, the last step of PACE-CAM (Doc 9303-11,
-/// 4.4.5.5). The Encrypted Chip Authentication Data (A_PICC) is AES/CBC encrypted with IV = E(K_enc, -1),
+/// Tests for <c>PACEProtocol.decryptChipAuthenticationData</c>, the last step of PACE-CAM (Doc 9303-11 (8th ed.),
+/// 4.4.3.5.4). The Encrypted Chip Authentication Data (A_PICC) is AES/CBC encrypted with IV = E(K_enc, -1),
 /// where -1 is the all-ones 128 bit block. ADAPTATION: JCA ciphers are Bouncy Castle engines.
 /// </remarks>
 public class PACEProtocolCAMDecryptionTest
@@ -85,7 +85,7 @@ public class PACEProtocolCAMDecryptionTest
         new(SecureRandom.GetNextBytes(new SecureRandom(), keyLength / 8));
 
     /// <summary>
-    /// Independent reference implementation of the PACE-CAM encryption side (Doc 9303-11, 4.4.5.5), used
+    /// Independent reference implementation of the PACE-CAM encryption side (Doc 9303-11 (8th ed.), 4.4.3.5.4), used
     /// to build test vectors without relying on the decryption code under test.
     /// </summary>
     private static byte[] EncryptReference(KeyParameter encKey, byte[] chipAuthenticationData)

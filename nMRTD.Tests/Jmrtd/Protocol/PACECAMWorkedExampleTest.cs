@@ -11,7 +11,7 @@ using Org.BouncyCastle.Math.EC;
 namespace nMRTD.Tests.Jmrtd.Protocol;
 
 /// <summary>
-/// Port of JMRTD's <c>org.jmrtd.protocol.PACECAMWorkedExampleTest</c> (0.8.10, d2b9471c): Doc 9303-11 (8th edition),
+/// Port of JMRTD's <c>org.jmrtd.protocol.PACECAMWorkedExampleTest</c> (0.8.10, d2b9471c): Doc 9303-11 (8th ed.),
 /// Appendix I, Worked Example: PACE - PACE CA Mapping (informative), ECDH with BrainpoolP256r1 and AES-128, MRZ as
 /// password. Its <c>ChipAuthenticationPublicKeyInfo</c> references standardized domain parameters (9.5.1), which
 /// used to be decoded as no key.

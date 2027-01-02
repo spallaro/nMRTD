@@ -11,7 +11,7 @@ namespace nMRTD.Tests.Jmrtd.Protocol;
 /// <summary>
 /// Port of JMRTD's <c>org.jmrtd.protocol.PACEProtocolStep4Test</c> (JMRTD 0.8.11, c0223776). The PICC's response to the
 /// last GENERAL AUTHENTICATE of PACE (mutual authentication): the authentication token is data object <c>0x86</c>
-/// (Doc 9303-11, 4.4.5, Table 4). The port is deliberately lenient about the tag, not about the token.
+/// (Doc 9303-11 (8th ed.), 4.4.5, Table 4). The port is deliberately lenient about the tag, not about the token.
 /// </summary>
 public class PACEProtocolStep4Test
 {

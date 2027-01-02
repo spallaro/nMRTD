@@ -35,7 +35,7 @@ namespace nMRTD.Protocol;
 
 /// <summary>
 /// Port of <c>org.jmrtd.protocol.PACEProtocol</c>: the Password Authenticated Connection Establishment
-/// protocol (PACE, ICAO TR-SAC 1.01 / BSI TR-03110). This is the largest and most structurally adapted
+/// protocol (PACE, Doc 9303-11 (8th ed.), 4.4 / BSI TR-03110). This is the largest and most structurally adapted
 /// file in <c>protocol/</c>; several JCA-bridging layers that Java needed have no counterpart here because
 /// this port works directly against BC's own curve-aware crypto object model (see <c>Util.cs</c>'s and
 /// <c>PACEGMWithECDHAgreement.cs</c>'s doc comments for the same general observation):
@@ -81,7 +81,7 @@ namespace nMRTD.Protocol;
 public class PaceProtocol
 {
     /// <summary>
-    /// Used to derive the IV in the last step of PACE-CAM. From 9303-11: AES SHALL be used in CBC-mode
+    /// Used to derive the IV in the last step of PACE-CAM. From Doc 9303-11 (8th ed.), 4.4.3.5.4: AES SHALL be used in CBC-mode
     /// according to [ISO/IEC 10116] with IV=E(KSEnc,-1), where -1 is the bit string of length 128 with
     /// all bits set to 1.
     ///
@@ -94,26 +94,26 @@ public class PaceProtocol
         0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
     ];
 
-    /// <summary>Constant used in IM pseudo random number mapping, see Doc 9303 - Part 11, 4.4.3.3.2.</summary>
+    /// <summary>Constant used in IM pseudo random number mapping, see Doc 9303-11 (8th ed.), 4.4.3.3.2.</summary>
     private static readonly byte[] C0Length128 =
     [
         0xA6, 0x68, 0x89, 0x2A, 0x7C, 0x41, 0xE3, 0xCA, 0x73, 0x9F, 0x40, 0xB0, 0x57, 0xD8, 0x59, 0x04,
     ];
 
-    /// <summary>Constant used in IM pseudo random number mapping, see Doc 9303 - Part 11, 4.4.3.3.2.</summary>
+    /// <summary>Constant used in IM pseudo random number mapping, see Doc 9303-11 (8th ed.), 4.4.3.3.2.</summary>
     private static readonly byte[] C1Length128 =
     [
         0xA4, 0xE1, 0x36, 0xAC, 0x72, 0x5F, 0x73, 0x8B, 0x01, 0xC1, 0xF6, 0x02, 0x17, 0xC1, 0x88, 0xAD,
     ];
 
-    /// <summary>Constant used in IM pseudo random number mapping, see Doc 9303 - Part 11, 4.4.3.3.2.</summary>
+    /// <summary>Constant used in IM pseudo random number mapping, see Doc 9303-11 (8th ed.), 4.4.3.3.2.</summary>
     private static readonly byte[] C0Length256 =
     [
         0xD4, 0x63, 0xD6, 0x52, 0x34, 0x12, 0x4E, 0xF7, 0x89, 0x70, 0x54, 0x98, 0x6D, 0xCA, 0x0A, 0x17,
         0x4E, 0x28, 0xDF, 0x75, 0x8C, 0xBA, 0xA0, 0x3F, 0x24, 0x06, 0x16, 0x41, 0x4D, 0x5A, 0x16, 0x76,
     ];
 
-    /// <summary>Constant used in IM pseudo random number mapping, see Doc 9303 - Part 11, 4.4.3.3.2.</summary>
+    /// <summary>Constant used in IM pseudo random number mapping, see Doc 9303-11 (8th ed.), 4.4.3.3.2.</summary>
     private static readonly byte[] C1Length256 =
     [
         0x54, 0xBD, 0x72, 0x55, 0xF0, 0xAA, 0xF8, 0x31, 0xBE, 0xC3, 0x42, 0x3F, 0xCF, 0x39, 0xD6, 0x9B,
@@ -168,7 +168,7 @@ public class PaceProtocol
     /// <summary>Returns the secure messaging wrapper currently in use (updated as a side effect of <see cref="DoPace(IAccessKeySpec, string, object, BigInteger?)"/>).</summary>
     public SecureMessagingWrapper? Wrapper => _wrapper;
 
-    /// <summary>Performs the PACE 2.0 / SAC protocol.</summary>
+    /// <summary>Performs the PACE 2.0 / SAC protocol, see Doc 9303-11 (8th ed.), 4.4.</summary>
     /// <param name="accessKey">the MRZ or CAN based access key</param>
     /// <param name="oid">as specified in the PACEInfo, indicates GM or IM or CAM, DH or ECDH, cipher, digest, length</param>
     /// <param name="staticParameters">explicit static domain parameters (<see cref="DHParameters"/> or <see cref="ECDomainParameters"/>) for DH or ECDH</param>
@@ -196,7 +196,7 @@ public class PaceProtocol
         }
     }
 
-    /// <summary>Performs the PACE 2.0 / SAC protocol.</summary>
+    /// <summary>Performs the PACE 2.0 / SAC protocol, see Doc 9303-11 (8th ed.), 4.4.</summary>
     /// <param name="accessKey">the key specification from which the static PACE key is derived</param>
     /// <param name="staticPaceKey">the password key</param>
     /// <param name="oid">as specified in the PACEInfo, indicates GM or IM or CAM, DH or ECDH, cipher, digest, length</param>
@@ -219,10 +219,11 @@ public class PaceProtocol
         try
         {
             /*
-             * Doc 9303 4.4.4: Reference of a public key / secret key. REQUIRED.
+             * Doc 9303-11 (8th ed.), 4.4.4.1: Reference of a public key / secret key. REQUIRED.
              * The password to be used is indicated as follows: 0x01: MRZ_information, 0x02: CAN.
              *
-             * Doc 9303 4.4.4: Reference of a private key / Reference for computing a session key. CONDITIONAL.
+             * Doc 9303-11 (8th ed.), 4.4.4.1: Reference of a private key / Reference for computing a session key.
+             * CONDITIONAL.
              * This data object is REQUIRED to indicate the identifier of the domain parameters to be used
              * if the domain parameters are ambiguous, i.e. more than one set of domain parameters is
              * available for PACE.
@@ -254,7 +255,7 @@ public class PaceProtocol
 
         /*
          * PCD and PICC exchange a chain of general authenticate commands.
-         * Steps 1 to 4 below correspond with steps in table 3.3 of ICAO TR-SAC 1.01.
+         * Steps 1 to 4 below correspond with the steps in Doc 9303-11 (8th ed.), 4.4.5, Table 4.
          */
 
         /* Receive encrypted nonce z = E(K_pi, s). Decrypt nonce s = D(K_pi, z). */
@@ -306,10 +307,11 @@ public class PaceProtocol
         /*
          * Start secure messaging.
          *
-         * 4.6 of TR-SAC: If Secure Messaging is restarted, the SSC is used as follows:
+         * Doc 9303-11 (8th ed.), 9.8.2: If Secure Messaging is restarted, the SSC is used as follows:
          *  - The commands used for key agreement are protected with the old session keys and old SSC.
          *    This applies in particular for the response of the last command used for session key agreement.
-         *  - The Send Sequence Counter is set to its new start value, i.e. within this specification the SSC is set to 0.
+         *  - The Send Sequence Counter is set to its new start value, see Section 9.8.6.3 for 3DES and
+         *    Section 9.8.7.3 for AES (after PACE, the start value is 0 for both).
          *  - The new session keys and the new SSC are used to protect subsequent commands/responses.
          */
         try
@@ -418,7 +420,7 @@ public class PaceProtocol
             {
                 // An empty nonce maps the generator to a point that the chip knows without the password: a false chip
                 // would complete PACE with any access key. One encrypted block is enough to need the password: a nonce
-                // shorter than the 128 bits of ICAO Doc 9303-11 (one block of 3DES) is accepted. Not checked in JMRTD.
+                // shorter than the 128 bits of Doc 9303-11 (8th ed.) (one block of 3DES) is accepted. Not checked in JMRTD.
                 throw new ArgumentException($"PACE nonce of {piccNonce.Length} bytes, expected at least one block of {GetBlockSize(cipherAlg)}");
             }
             return piccNonce;
@@ -576,7 +578,7 @@ public class PaceProtocol
 
     /// <summary>
     /// The second step in the PACE protocol (IM case) computes ephemeral domain parameters by mapping the PICC nonce
-    /// <c>s</c> and a PCD nonce <c>t</c>, which is sent to the PICC. As in Doc 9303-11, 4.4.3.3.2, <c>t</c> has the
+    /// <c>s</c> and a PCD nonce <c>t</c>, which is sent to the PICC. As in Doc 9303-11 (8th ed.), 4.4.3.3 and 4.4.3.3.2, <c>t</c> has the
     /// key length of the cipher (128 bits for 3DES); it had the length of <c>s</c>, which differs for AES-192
     /// (JMRTD 0.8.10, d2b9471c).
     /// </summary>
@@ -603,13 +605,13 @@ public class PaceProtocol
 
         try
         {
-            // Doc 9303-11, 4.4.3.3.2: t has bit length k, the key size of the cipher (not the length of s).
+            // Doc 9303-11 (8th ed.), 4.4.3.3: t has bit length k, the key size of the cipher (not the length of s).
             byte[] pcdNonce = new byte[keyLength / 8];
             RandomNumberGenerator.Fill(pcdNonce);
 
             byte[] step2Data = TlvUtil.WrapDO(0x81, pcdNonce);
 
-            /* NOTE: The context specific data object 0x82 SHALL be empty (TR SAC 3.3.2). */
+            /* NOTE: The context specific data object 0x82 SHALL be empty (Doc 9303-11 (8th ed.), 4.4.5.2.2). */
             _service.SendGeneralAuthenticate(
                 _wrapper,
                 step2Data,
@@ -752,7 +754,7 @@ public class PaceProtocol
                     int tag86 = step4ResponseInputStream.ReadTag();
                     if (tag86 != 0x86)
                     {
-                        // The PICC's authentication token is data object 0x86 (Doc 9303-11, 4.4.5, Table 4). Deliberately
+                        // The PICC's authentication token is data object 0x86 (Doc 9303-11 (8th ed.), 4.4.5, Table 4). Deliberately
                         // lenient (JMRTD 0.8.11, c0223776): the value is still checked against the expected token below, so
                         // another tag doesn't weaken the authentication, and a chip that gets only the tag wrong can still
                         // be read. Conformance test ISO7816_C_25 of ICAO TR RF and Protocol Testing Part 4 (ISO7816_G_25
@@ -823,7 +825,7 @@ public class PaceProtocol
     /// Decrypts the Encrypted Chip Authentication Data (A_PICC) sent by the PICC in the last step of
     /// PACE-CAM, recovering the Chip Authentication Data (CA_PICC).
     ///
-    /// Per Doc 9303-11, 4.4.5.5: AES SHALL be used in CBC-mode with IV=E(KSEnc,-1), where -1 is the bit
+    /// Per Doc 9303-11 (8th ed.), 4.4.3.5.4: AES SHALL be used in CBC-mode with IV=E(KSEnc,-1), where -1 is the bit
     /// string of length 128 with all bits set to 1. That is, the IV is not the all-ones block itself, but
     /// the result of encrypting that block (as a single AES block, i.e. ECB) with K_enc.
     /// </summary>
@@ -948,7 +950,7 @@ public class PaceProtocol
 
     /// <summary>
     /// Validates a DH public value received from the PICC, as in RFC 2631, Section 2.1.5 (required by
-    /// Doc 9303 - Part 11, 4.4.3.3 and 9.6). The value must be in <c>[2, p - 1]</c>, and (if q is known)
+    /// Doc 9303-11 (8th ed.), 4.4.3.3.1 and 9.6). The value must be in <c>[2, p - 1]</c>, and (if q is known)
     /// in the subgroup of order q.
     /// </summary>
     /// <param name="y">the public value</param>
@@ -1037,7 +1039,7 @@ public class PaceProtocol
      * E() in CBC mode according to ISO/IEC 10116 with IV=0, where k is the key size (in bits) of E(). The
      * value n SHALL be selected as smallest number, such that n*l >= log2 p + 64.
      */
-    /// <summary>Pseudo random number function as specified in Doc 9303 - Part 11, 4.4.3.3.2. Used in PACE IM.</summary>
+    /// <summary>Pseudo random number function as specified in Doc 9303-11 (8th ed.), 4.4.3.3.2. Used in PACE IM.</summary>
     /// <param name="s">the nonce that was sent by the ICC</param>
     /// <param name="t">the nonce that was generated by the PCD</param>
     /// <param name="p">the order of the prime field</param>
@@ -1093,8 +1095,8 @@ public class PaceProtocol
     }
 
     /*
-     * Icart's point encoding. Based on the implementation for affine coordinates as described in ICAO SAC
-     * TR 2010, Section 5.2.
+     * Icart's point encoding. Based on the implementation for affine coordinates as described in
+     * Doc 9303-11 (8th ed.), Appendix B.2.
      */
     /// <summary>Icart's point encoding for Elliptic Curve over a prime field. Maps a field element to a point on the curve. Used in PACE IM ECDH.</summary>
     /// <param name="t">the field element to encode</param>
@@ -1115,7 +1117,7 @@ public class PaceProtocol
         /* 1. */
         BigInteger alpha = t.ModPow(BigInteger.ValueOf(2), p).Negate().Mod(p);
 
-        /* 2. (Using implementation note 5.2.2). */
+        /* 2. (Using the implementation note on step 2 in Doc 9303-11 (8th ed.), Appendix B.2). */
         BigInteger alphaSq = alpha.ModPow(BigInteger.ValueOf(2), p);
         BigInteger alphaPlusAlphaSq = alpha.Add(alphaSq).Mod(p);
         BigInteger onePlusAlphaPlusAlphaSq = BigInteger.One.Add(alphaPlusAlphaSq);
@@ -1181,7 +1183,7 @@ public class PaceProtocol
     public static byte[] ComputeKeySeedForPace(string cardAccessNumber) => Util.ComputeKeySeed(cardAccessNumber, "SHA-1", false);
 
     /// <summary>
-    /// Based on TR-SAC 1.01 4.5.1 and 4.5.2. For signing authentication token, not for sending to smart card.
+    /// Based on Doc 9303-11 (8th ed.), 9.4.3 and 9.4.4. For signing authentication token, not for sending to smart card.
     /// </summary>
     /// <param name="oid">object identifier</param>
     /// <param name="publicKey">public key</param>
@@ -1262,7 +1264,7 @@ public class PaceProtocol
                     tlvOutputStream.WriteTag(0x83);
                     tlvOutputStream.WriteValue(Util.I2os(b));
 
-                    /* Base point, an elliptic curve point, uncompressed encoding (Doc 9303 - Part 11, 9.4.1). */
+                    /* Base point, an elliptic curve point, uncompressed encoding (Doc 9303-11 (8th ed.), 9.4.1). */
                     tlvOutputStream.WriteTag(0x84);
                     tlvOutputStream.WriteValue(Util.EcPoint2OS(generator, ecParameters.Curve.FieldSize));
 

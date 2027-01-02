@@ -23,7 +23,7 @@ namespace nMRTD.Lds;
 /* FIXME: dependency on BC in interface? (carried over from JMRTD source comment) */
 
 /// <summary>Port of <c>org.jmrtd.lds.SecurityInfo</c>: abstract base class for security info structure.
-/// See the BSI EAC 1.11 specification. See the ICAO TR - SAC v1.1 specification.
+/// See the BSI EAC 1.11 specification. See Doc 9303-11 (8th ed.), 9.2.
 ///
 /// NOTE on BigInteger: unlike the general porting rule (Java <c>java.math.BigInteger</c> →
 /// <c>System.Numerics.BigInteger</c>), this class and its subclasses use
@@ -36,7 +36,7 @@ public abstract class SecurityInfo : AbstractLDSInfo
     /// <c>{joint-iso-itu-t(2) international-organizations(23) 136 mrtd(1) security(1) aaProtocolObject(5)}</c>.</summary>
     public const string ID_AA = "2.23.136.1.1.5";
 
-    /// <summary>Identifies an <see cref="EFDIRInfo"/>, a secured copy of EF.DIR (Doc 9303 Part 11, 9.2.10; JMRTD 0.8.11,
+    /// <summary>Identifies an <see cref="EFDIRInfo"/>, a secured copy of EF.DIR (Doc 9303-11 (8th ed.), 9.2.10; JMRTD 0.8.11,
     /// 4255efdd). <c>{joint-iso-itu-t(2) international-organizations(23) 136 mrtd(1) security(1) id-EFDIR(13)}</c>.</summary>
     public const string ID_EFDIR = "2.23.136.1.1.13";
 
@@ -195,7 +195,7 @@ public abstract class SecurityInfo : AbstractLDSInfo
                 // The key itself is ASN.1 inside the bit string, which the outer check cannot see into; it is read
                 // again below (also by the PublicKeyFactory fallback), so bound its nesting depth first.
                 Io.Asn1Depth.EnsureDepth(subjectPublicKeyInfo.PublicKey.GetOctets());
-                // Util.ToPublicKey also decodes keys with standardized domain parameters (Doc 9303-11, 9.5.1), as in
+                // Util.ToPublicKey also decodes keys with standardized domain parameters (Doc 9303-11 (8th ed.), 9.5.1), as in
                 // JMRTD 0.8.10 (d2b9471c), and rejects EC keys with a cofactor that is not positive (JMRTD 0.8.11,
                 // 7d8089df); a key it cannot decode still throws, from PublicKeyFactory or here.
                 Org.BouncyCastle.Crypto.AsymmetricKeyParameter? publicKey = Util.ToPublicKey(subjectPublicKeyInfo);

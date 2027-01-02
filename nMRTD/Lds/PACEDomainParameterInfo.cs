@@ -21,9 +21,9 @@ using BigInteger = Org.BouncyCastle.Math.BigInteger;
 namespace nMRTD.Lds;
 
 /// <summary>Port of <c>org.jmrtd.lds.PACEDomainParameterInfo</c>: PACE Domain Parameter Info object as
-/// per SAC TR 1.01, November 11, 2010.
+/// per Doc 9303-11 (8th ed.), 9.2.2.
 ///
-/// The object identifier dhpublicnumber or ecPublicKey for DH or ECDH, respectively, SHALL be used to
+/// From Doc 9303-11 (8th ed.), 9.5.2: the object identifier dhpublicnumber or ecPublicKey for DH or ECDH, respectively, SHALL be used to
 /// reference explicit domain parameters in an AlgorithmIdentifier (cf. Section 9.1):
 /// <code>
 ///    dhpublicnumber OBJECT IDENTIFIER ::= {

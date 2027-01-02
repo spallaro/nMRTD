@@ -156,7 +156,10 @@ public abstract class AdditionalDetailDataGroup : DataGroup
         byte[] value = tlvInputStream.ReadValue();
         if (value.Length == 4)
         {
-            /* Either France or Belgium uses this encoding for dates. */
+            /*
+             * BCD, which inspection systems are recommended to support (Doc 9303-10 (8th ed.), 4.7.12).
+             * Either France or Belgium uses this encoding for dates.
+             */
             return Hex.BytesToHexString(value);
         }
 
@@ -169,7 +172,10 @@ public abstract class AdditionalDetailDataGroup : DataGroup
         byte[] value = tlvInputStream.ReadValue();
         if (value.Length == 7)
         {
-            /* Bosnia apparently uses this encoding for dates. */
+            /*
+             * BCD, which inspection systems are recommended to support (Doc 9303-10 (8th ed.), 4.7.12).
+             * Bosnia apparently uses this encoding for dates.
+             */
             return Hex.BytesToHexString(value);
         }
 

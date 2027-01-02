@@ -17,7 +17,7 @@ namespace nMRTD;
 
 /// <summary>
 /// Port of <c>org.jmrtd.APDULevelAACapable</c>: the low-level capability of sending APDUs for the
-/// Active Authentication protocol.
+/// Active Authentication protocol, see Doc 9303-11 (8th ed.), 6.1.3.
 /// </summary>
 public interface IApduLevelAACapable
 {

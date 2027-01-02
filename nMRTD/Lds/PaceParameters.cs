@@ -23,7 +23,7 @@ namespace nMRTD.Lds;
 /// <see cref="PACEInfo"/> read from EF.CardAccess. Not part of JMRTD, where the caller does this.
 /// </summary>
 /// <remarks>
-/// As ICAO Doc 9303-11 (PACEInfo, PACEDomainParameterInfo) and BSI TR-03110-3 describe it:
+/// As Doc 9303-11 (8th ed.) (PACEInfo, PACEDomainParameterInfo) and BSI TR-03110-3 describe it:
 /// <list type="bullet">
 /// <item>a parameter id from 0 to 31 names standardized domain parameters (<see cref="PACEInfo.ToParameterSpec(BigInteger)"/>);</item>
 /// <item>any other parameter id (32 and up) names the <see cref="PACEDomainParameterInfo"/> with the same

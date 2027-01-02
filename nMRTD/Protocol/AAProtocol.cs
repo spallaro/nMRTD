@@ -18,7 +18,8 @@ using nMRTD.SmartCards;
 
 namespace nMRTD.Protocol;
 
-/// <summary>Port of <c>org.jmrtd.protocol.AAProtocol</c>: the Active Authentication protocol.</summary>
+/// <summary>Port of <c>org.jmrtd.protocol.AAProtocol</c>: the Active Authentication protocol, see Doc 9303-11 (8th ed.),
+/// 6.1.</summary>
 public class AAProtocol
 {
     private const string LogCategory = "AA";
@@ -42,7 +43,7 @@ public class AAProtocol
     /// <param name="publicKey">the public key to use (usually read from the card)</param>
     /// <param name="digestAlgorithm">the digest algorithm to use, or <c>null</c></param>
     /// <param name="signatureAlgorithm">signature algorithm</param>
-    /// <param name="challenge">challenge</param>
+    /// <param name="challenge">the challenge, 8 bytes (Doc 9303-11 (8th ed.), 6.1.2.1)</param>
     /// <returns>the AA result</returns>
     /// <exception cref="CardServiceException">on error</exception>
     public AAResult DoAA(AsymmetricKeyParameter publicKey, string? digestAlgorithm, string? signatureAlgorithm, byte[] challenge)

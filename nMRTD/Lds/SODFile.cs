@@ -29,8 +29,9 @@ namespace nMRTD.Lds;
 
 /// <summary>
 /// Port of <c>org.jmrtd.lds.SODFile</c>: file structure for the EF.SOD file (the Document Security
-/// Object). Based on Appendix 3 of Doc 9303 Part 1 Vol 2. The Document Security Object is a
-/// <c>SignedData</c> type as specified in RFC 3369.
+/// Object). Based on Doc 9303-10 (8th ed.), 4.6.2 (EF.SOD V1, for LDS 1.8) and Appendix D (EF.SOD V0, for LDS 1.7),
+/// formerly Appendix 3 of Doc 9303 Part 1 Vol 2 (6th ed.). The document signing certificate must be included in V1,
+/// and is optional in V0. The Document Security Object is a <c>SignedData</c> type as specified in RFC 3369.
 /// </summary>
 /// <remarks>
 /// Java's many overloaded constructors each take a JCA <c>provider</c> string;
@@ -48,8 +49,9 @@ public class SODFile : AbstractTaggedLDSFile
     private const string IcaoLdsSodOid = "2.23.136.1.1.1";
 
     /// <summary>
-    /// Apparently used in "PKI for Machine Readable Travel Documents Offering ICC Read-Only Access
-    /// Version - 1.1, Annex C". Seen in live French and Belgian MRTDs.
+    /// An older object identifier, seen in live French and Belgian MRTDs. It has the form given in "PKI for Machine
+    /// Readable Travel Documents Offering ICC Read-Only Access Version - 1.1, Annex C", which has a placeholder for the
+    /// number of icao: 1.3.ccc.1.1.1.
     /// </summary>
     private const string IcaoLdsSodAltOid = "1.3.27.1.1.1";
 
@@ -262,8 +264,9 @@ public class SODFile : AbstractTaggedLDSFile
 
     /// <summary>
     /// Returns any embedded (document signing) certificates. If the document signing certificate is
-    /// embedded, a list of size 1 is returned. Doc 9303 part 10 (in our interpretation) does not allow
-    /// multiple certificates here, PKCS7 does allow this.
+    /// embedded, a list of size 1 is returned. Doc 9303-10 (8th ed.), 4.6.2.2 (V1, certificate
+    /// required) and D.1 (V0, certificate optional) in our interpretation do not allow multiple certificates here,
+    /// PKCS7 does allow this.
     /// </summary>
     public List<X509Certificate> GetDocSigningCertificates() => SignedDataUtil.GetCertificates(_signedData);
 

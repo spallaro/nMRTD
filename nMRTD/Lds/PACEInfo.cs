@@ -18,7 +18,8 @@ using BigInteger = Org.BouncyCastle.Math.BigInteger;
 
 namespace nMRTD.Lds;
 
-/// <summary>Port of <c>org.jmrtd.lds.PACEInfo</c>: PACE Info object as per SAC TR 1.01, November 11, 2010.
+/// <summary>Port of <c>org.jmrtd.lds.PACEInfo</c>: PACE Info object as per Doc 9303-11 (8th ed.),
+/// 9.2.1.
 ///
 /// NOTE on domain parameter types: Java's JCA <c>DHParameterSpec</c>/<c>ECParameterSpec</c> are ported as
 /// BouncyCastle's <see cref="DHParameters"/>/<see cref="ECDomainParameters"/> (per porting conventions,

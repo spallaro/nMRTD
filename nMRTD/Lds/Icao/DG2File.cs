@@ -20,7 +20,8 @@ namespace nMRTD.Lds.Icao;
 
 /// <summary>
 /// Port of <c>org.jmrtd.lds.icao.DG2File</c>: file structure for the EF.DG2 file. Data group 2 contains
-/// the facial features of the document holder. Based on ISO/IEC 19794-5 and ISO/IEC 39794-5.
+/// the facial features of the document holder. Based on ISO/IEC 19794-5 and ISO/IEC 39794-5,
+/// see Doc 9303-10 (8th ed.), 4.7.2.
 /// </summary>
 public class DG2File : CBEFFDataGroup
 {

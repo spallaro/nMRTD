@@ -21,7 +21,8 @@ namespace nMRTD.Protocol;
 
 /// <summary>
 /// Port of <c>org.jmrtd.protocol.AESSecureMessagingWrapper</c>: an AES secure messaging wrapper for
-/// APDUs, based on TR-SAC (AES CBC encryption, AES-CMAC message authentication).
+/// APDUs, based on Doc 9303-11 (8th ed.), 9.8 and 9.8.7, formerly TR-SAC (AES CBC encryption, AES-CMAC message
+/// authentication).
 ///
 /// ADAPTATION: Java's <c>"AES/CBC/NoPadding"</c>/<c>"AESCMAC"</c> JCA mnemonics are replaced by directly
 /// constructed BC primitives, per <c>SecureMessagingWrapper.cs</c>'s constructor redesign. Java's
@@ -108,7 +109,8 @@ public sealed class AESSecureMessagingWrapper : SecureMessagingWrapper
         return base.Equals(obj);
     }
 
-    /// <summary>Returns the IV by encrypting the send sequence counter. AES uses IV = E(K_Enc, SSC), see ICAO SAC TR Section 4.6.3.</summary>
+    /// <summary>Returns the IV by encrypting the send sequence counter. AES uses IV = E(KS_Enc, SSC),
+    /// see Doc 9303-11 (8th ed.), 9.8.7.1.</summary>
     protected override byte[] GetIV()
     {
         byte[] encodedSsc = GetEncodedSendSequenceCounter();

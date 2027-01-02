@@ -6,7 +6,7 @@ using Org.BouncyCastle.Crypto.Parameters;
 namespace nMRTD.Tests.Jmrtd.Protocol;
 
 /// <summary>Port of JMRTD's <c>org.jmrtd.protocol.EACCAAPDUSenderTest</c> (0.8.11, 8711eb58 and ab463f56):
-/// GENERAL AUTHENTICATE for EAC-CA is a single command, with extended length if needed (Doc 9303-11, 9.3.1), without
+/// GENERAL AUTHENTICATE for EAC-CA is a single command, with extended length if needed (Doc 9303-11 (8th ed.), 9.3.1), without
 /// retry or command chaining.</summary>
 public class EACCAAPDUSenderTest
 {
@@ -61,7 +61,7 @@ public class EACCAAPDUSenderTest
         Assert.Single(service.GetCommands());
     }
 
-    /// <summary>No retry under secure messaging either (Doc 9303-11, 9.3.1); the sender takes back the command
+    /// <summary>No retry under secure messaging either (Doc 9303-11 (8th ed.), 9.3.1); the sender takes back the command
     /// answered with a plain 6700.</summary>
     [Fact]
     public void doesNotRetryGeneralAuthenticateUnderSecureMessaging()

@@ -6,7 +6,7 @@ namespace nMRTD.Tests.Jmrtd.Protocol;
 
 /// <summary>
 /// Port of JMRTD's <c>org.jmrtd.protocol.SecureMessagingWrapperLeTest</c> (JMRTD 0.8.11, 15420403): the Le of protected
-/// command APDUs is 0x00 or 0x0000 (Doc 9303-11, 9.8.4, Figure 5), whatever the maximum transceive length.
+/// command APDUs is 0x00 or 0x0000 (Doc 9303-11 (8th ed.), 9.8.4, Figure 5), whatever the maximum transceive length.
 /// </summary>
 public class SecureMessagingWrapperLeTest
 {

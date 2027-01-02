@@ -25,10 +25,10 @@ namespace nMRTD.Lds;
  */
 
 /// <summary>
-/// Port of <c>org.jmrtd.lds.EFDIRInfo</c> (JMRTD 0.8.11, 4255efdd): a secured copy of EF.DIR (Doc 9303 Part 11, 9.2.10),
+/// Port of <c>org.jmrtd.lds.EFDIRInfo</c> (JMRTD 0.8.11, 4255efdd): a secured copy of EF.DIR (Doc 9303-11 (8th ed.), 9.2.10),
 /// in EF.CardSecurity. EF.DIR in the master file is not signed, so it could be changed, for instance to hide
 /// applications from the terminal. EF.CardSecurity contains this SecurityInfo, with the full content of EF.DIR, if more
-/// than the eMRTD application (LDS1) is present on the chip (Doc 9303 Part 11, 9.2.11). To check EF.DIR as read from the
+/// than the eMRTD application (LDS1) is present on the chip (Doc 9303-11 (8th ed.), 9.2.11). To check EF.DIR as read from the
 /// master file, compare it with <see cref="GetEFDIRFile"/>, which compares the contents byte for byte.
 /// </summary>
 public class EFDIRInfo : SecurityInfo

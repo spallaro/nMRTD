@@ -7,7 +7,7 @@ namespace nMRTD.Tests.Jmrtd.Lds;
 /// serialization test is not ported: nMRTD has no Java serialization.</summary>
 public class EFDIRFileTest
 {
-    /// <summary>Doc 9303 Part 10, Table 31: the LDS1 eMRTD and Travel Records application templates.</summary>
+    /// <summary>Doc 9303-10 (8th ed.), 3.11.2, Table 31: the LDS1 eMRTD and Travel Records application templates.</summary>
     private const string EmrtdAndTravelRecords = "61094F07A0000002471001" + "61094F07A0000002472001";
 
     [Fact]

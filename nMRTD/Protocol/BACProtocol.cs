@@ -21,7 +21,8 @@ using nMRTD.SmartCards;
 namespace nMRTD.Protocol;
 
 /// <summary>
-/// Port of <c>org.jmrtd.protocol.BACProtocol</c>: the Basic Access Control protocol.
+/// Port of <c>org.jmrtd.protocol.BACProtocol</c>: the Basic Access Control protocol, see Doc 9303-11 (8th ed.), 4.3.
+/// The access keys are derived as in 9.7.2.
 ///
 /// ADAPTATION: Java's <c>java.util.Random random = new SecureRandom()</c> instance field is dropped in
 /// favor of calling <c>RandomNumberGenerator.Fill</c> directly at each use site -- a

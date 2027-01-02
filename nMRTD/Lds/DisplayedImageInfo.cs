@@ -151,8 +151,9 @@ public sealed class DisplayedImageInfo : AbstractImageInfo
     /* ONLY PRIVATE METHODS BELOW */
 
     /// <summary>
-    /// As per A1.11.4 in Doc 9303 Part 3 Vol 2: Displayed Facial Image and Displayed Signature/usual
-    /// mark both use ISO 10918, JFIF option (JPEG); Displayed Finger uses ANSI/NIST-ITL 1-2000 (WSQ).
+    /// As per Doc 9303-10 (8th ed.), 4.7.5 (DG5, Table 59) and 4.7.7 (DG7, Table 63): Displayed Facial Image and
+    /// Displayed Signature/usual mark both use ISO 10918, JFIF option (JPEG). The displayed finger is no longer in
+    /// Doc 9303, it is from Part 3 Vol 2 (3rd ed.), A1.11.4: it uses ANSI/NIST-ITL 1-2000 (WSQ).
     /// </summary>
     private static string GetMimeTypeFromType(int type) => type switch
     {

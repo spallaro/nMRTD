@@ -193,7 +193,7 @@ public class EACCAProtocol
             try
             {
                 byte[] data = TlvUtil.WrapDO(0x80, keyData); /* FIXME: Constant for 0x80 (carried over from Java). */
-                // A single command, with extended length if needed (Doc 9303-11, 9.3.1). No retry or fallback to command
+                // A single command, with extended length if needed (Doc 9303-11 (8th ed.), 9.3.1). No retry or fallback to command
                 // chaining: under secure messaging the send sequence counter would no longer match the chip's, and Doc
                 // 9303-11 (9.3.2) does not provide for command chaining here (JMRTD 0.8.11, 8711eb58; the fallback also
                 // wrapped each segment in its own 0x7C).
@@ -287,7 +287,7 @@ public class EACCAProtocol
     {
         if (agreementAlg == "DH" || pcdPublicKey is DHPublicKeyParameters)
         {
-            /* Comp(PK) for DH: SHA-1 of the public value (Doc 9303 - Part 11, 7.1.4.1.3), an unsigned integer (9.4.1). */
+            /* Comp(PK) for DH: SHA-1 of the public value (Doc 9303-11 (8th ed.), 7.1.4.1.3), an unsigned integer (9.4.1). */
             IDigest md = DigestUtilities.GetDigest("SHA-1");
             byte[] data = GetKeyData(agreementAlg, pcdPublicKey);
             md.BlockUpdate(data, 0, data.Length);
@@ -298,7 +298,7 @@ public class EACCAProtocol
 
         if (agreementAlg == "ECDH" || pcdPublicKey is ECPublicKeyParameters)
         {
-            /* Comp(PK) for ECDH: the x-coordinate, fixed length (Doc 9303 - Part 11, 7.1.4.2.3). */
+            /* Comp(PK) for ECDH: the x-coordinate, fixed length (Doc 9303-11 (8th ed.), 7.1.4.2.3). */
             var pcdECPublicKey = (ECPublicKeyParameters)pcdPublicKey;
             byte[] t = Util.I2os(pcdECPublicKey.Q.AffineXCoord.ToBigInteger());
             int keySize = (int)Math.Ceiling(pcdECPublicKey.Parameters.Curve.FieldSize / 8.0);

@@ -17,7 +17,7 @@ namespace nMRTD.Lds.Icao;
 
 /// <summary>
 /// Port of <c>org.jmrtd.lds.icao.DG12File</c>: file structure for the EF.DG12 file. Data group 12 contains
-/// additional document detail(s).
+/// additional document detail(s), see Doc 9303-10 (8th ed.), 4.7.12, Tables 73 and 74.
 /// </summary>
 public class DG12File : AdditionalDetailDataGroup
 {

@@ -128,8 +128,8 @@ public class EACCAAPDUSender : IApduLevelEacCACapable
 
     /// <summary>
     /// Sends the General Authenticate command of Chip Authentication as a single command, with extended length if the
-    /// data needs it (Doc 9303-11, 9.3.1), without retry or command chaining: under secure messaging a retry could
-    /// not work, and Doc 9303-11 (9.3.2) does not provide for command chaining here. As in JMRTD 0.8.11 (8711eb58).
+    /// data needs it (Doc 9303-11 (8th ed.), 9.3.1), without retry or command chaining: under secure messaging a retry could
+    /// not work, and Doc 9303-11 (8th ed.), 9.3.2 does not provide for command chaining here. As in JMRTD 0.8.11 (8711eb58).
     /// </summary>
     /// <param name="wrapper">secure messaging wrapper</param>
     /// <param name="data">data to be sent, without the <c>0x7C</c> prefix (this method will add it)</param>

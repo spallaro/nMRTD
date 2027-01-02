@@ -24,9 +24,9 @@ public class EACCAProtocolTest
 {
 
     /*
-      * ICAO Doc 9303 Part 11, Appendix D.2 BAC worked example key seed, reused
+      * Doc 9303-11 (8th ed.), Appendix D.1 BAC worked example key seed, reused
       * here as a stand-in Chip Authentication shared secret since restartSecureMessaging
-      * applies the same TR-SAC 4.2.1 KDF (DESede, 128-bit key length, ENC/MAC mode)
+      * applies the same KDF (Doc 9303-11 (8th ed.), 9.7.1.1: DESede, ENC/MAC mode)
       * as BAC does; see UtilTest.testBACKeyDerivationICAOWorkedExample for the
       * independent verification of this vector.
       */
@@ -35,9 +35,9 @@ public class EACCAProtocolTest
     private static readonly byte[] EXPECTED_DESEDE_MAC_KEY = TestData.Hex("7862D9ECE03C1BCD4D77089DCF1314427862D9ECE03C1BCD");
 
     /*
-      * BSI TR-03110 / ICAO 9303 Part 11 Appendix G.1.1 ECDH-GM worked example
+      * BSI TR-03110 / Doc 9303-11 (8th ed.), Appendix G.1 ECDH-GM worked example
       * shared secret and resulting AES-128 session keys, reused here since
-      * restartSecureMessaging applies the same TR-SAC 4.2.2 KDF (AES, 128-bit
+      * restartSecureMessaging applies the same KDF (Doc 9303-11 (8th ed.), 9.7.1.2: AES, 128-bit
       * key length, ENC/MAC mode) as PACE post-key-agreement does; see
       * PACEProtocolTest.testSupplementSampleECDHGM for the full worked example.
       */

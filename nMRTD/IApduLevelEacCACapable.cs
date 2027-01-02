@@ -48,7 +48,7 @@ public interface IApduLevelEacCACapable
 
     /// <summary>
     /// Sends the General Authenticate command of Chip Authentication as a single command, with extended length if
-    /// the data needs it (Doc 9303-11, 9.3.1), as in JMRTD 0.8.11 (8711eb58). On .NET 6/8/10 the default
+    /// the data needs it (Doc 9303-11 (8th ed.), 9.3.1), as in JMRTD 0.8.11 (8711eb58). On .NET 6/8/10 the default
     /// implementation sends it as the last command of a chain; .NET Framework does not support default interface
     /// implementations, so there implementations must provide it.
     /// </summary>

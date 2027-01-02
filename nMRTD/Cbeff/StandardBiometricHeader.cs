@@ -39,7 +39,7 @@ public class StandardBiometricHeader
     /// <summary>
     /// ISO/IEC JTC1/SC37 uses 0x0008. See:
     /// https://www.ibia.org/cbeff/iso/bdb-format-identifiers.
-    /// Also see supplement to Doc 9303: R3-p1_v2_sII_0001.
+    /// Also see Supplement to Doc 9303, Release 14, R3-p1_v2_sII_0001.
     /// (ISO FCD 19794-5 specified this as 0x0501).
     /// </summary>
     public const int ISO_19794_FACE_IMAGE_FORMAT_TYPE_VALUE = 0x0008;

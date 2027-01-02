@@ -15,7 +15,8 @@ using nMRTD.Lds;
 
 namespace nMRTD.Lds.Icao;
 
-/// <summary>Port of <c>org.jmrtd.lds.icao.DG5File</c>: file structure for the EF.DG5 file (displayed portrait images).</summary>
+/// <summary>Port of <c>org.jmrtd.lds.icao.DG5File</c>: file structure for the EF.DG5 file (displayed portrait images), see
+/// Doc 9303-10 (8th ed.), 4.7.5.</summary>
 public class DG5File : DisplayedImageDataGroup
 {
     /// <summary>Constructs a new file from a list of displayed images.</summary>

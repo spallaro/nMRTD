@@ -18,7 +18,7 @@ namespace nMRTD.Protocol;
 
 /// <summary>
 /// Port of <c>org.jmrtd.protocol.AAAPDUSender</c>: a low-level APDU sender to support the Active
-/// Authentication protocol.
+/// Authentication protocol, see Doc 9303-11 (8th ed.), 6.1.3.
 /// </summary>
 public class AAAPDUSender : IApduLevelAACapable
 {

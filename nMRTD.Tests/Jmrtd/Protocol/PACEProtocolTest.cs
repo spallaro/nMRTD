@@ -52,7 +52,7 @@ public partial class PACEProtocolTest
     }
 
     /// <summary>
-    /// G.1.1. ECDH based example. This example is based on ECDH applying the standardized BrainpoolP256r1
+    /// Doc 9303-11 (8th ed.), Appendix G.1, ECDH based example. This example is based on ECDH applying the standardized BrainpoolP256r1
     /// domain parameters (see RFC 5639).
     /// </summary>
     [Fact]

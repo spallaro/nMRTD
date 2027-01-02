@@ -26,7 +26,7 @@ internal static class ProtectedResponses
         byte[] iv = new byte[blockSize];
         if (aes)
         {
-            /* The IV is E(K_Enc, SSC), see ICAO SAC TR Section 4.6.3. */
+            /* The IV is E(K_Enc, SSC), see Doc 9303-11 (8th ed.), 9.8.7.1. */
             var ecb = new AesEngine();
             ecb.Init(true, encKey);
             ecb.ProcessBlock(encodedSsc, 0, iv, 0);

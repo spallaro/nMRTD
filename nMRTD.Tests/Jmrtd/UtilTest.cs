@@ -219,7 +219,7 @@ public class UtilTest
     }
 
     /// <summary>
-    /// BAC key derivation worked example from ICAO Doc 9303 Part 11 (2021), Appendix D.2 and D.1: document number
+    /// BAC key derivation worked example from Doc 9303-11 (8th ed.), Appendix D.2 and D.1: document number
     /// "L898902C&lt;" (check digit 3), date of birth 690806 (1), date of expiry 940623 (6), MRZ_information
     /// "L898902C&lt;369080619406236". The expected values are the ones printed in the appendix. KEnc and KMAC are 2-key
     /// 3DES keys, returned as 24 bytes (Ka || Kb || Ka), without the DES parity bits adjusted (D.1 step 4; DES ignores
@@ -249,7 +249,7 @@ public class UtilTest
         Assert.Equal("239AB9CB282DAF66231DC5A4DF6BFBAE", Hex.BytesToHexString(keySeed).ToUpperInvariant());
     }
 
-    /// <summary>Session keys and send sequence counter from ICAO Doc 9303 Part 11 (2021), Appendix D.3: Kseed =
+    /// <summary>Session keys and send sequence counter from Doc 9303-11 (8th ed.), Appendix D.3: Kseed =
     /// KIFD xor KIC, SSC from the least significant 4 bytes of RND.IC and RND.IFD.</summary>
     [Fact]
     public void testBACSessionKeysICAOWorkedExample()
@@ -271,7 +271,7 @@ public class UtilTest
         Assert.Equal(unchecked((long)0x887022120C06C226UL), ssc);
     }
 
-    /// <summary>The key with each byte's least significant bit set for odd parity (Doc 9303 Part 11, D.1 step 4), as hex.</summary>
+    /// <summary>The key with each byte's least significant bit set for odd parity (Doc 9303-11 (8th ed.), D.1 step 4), as hex.</summary>
     private static string WithDesParity(byte[] key)
     {
         byte[] adjusted = new byte[key.Length];
@@ -554,7 +554,7 @@ public class UtilTest
         return generator.GenerateKeyPair();
     }
 
-    /// <summary>Doc 9303-11, 9.5.1: a DH public key with standardized domain parameters (ID 0, 1024 bit MODP group)
+    /// <summary>Doc 9303-11 (8th ed.), 9.5.1: a DH public key with standardized domain parameters (ID 0, 1024 bit MODP group)
     /// (JMRTD 0.8.10, d2b9471c).</summary>
     [Fact]
     public void testToPublicKeyWithStandardizedDHDomainParameters()

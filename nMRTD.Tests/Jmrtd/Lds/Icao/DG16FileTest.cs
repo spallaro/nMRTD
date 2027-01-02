@@ -7,7 +7,7 @@ namespace nMRTD.Tests.Jmrtd.Lds.Icao;
 /// <summary>Port of JMRTD's <c>org.jmrtd.lds.icao.DG16FileTest</c> (JMRTD 0.8.11, be9b4459 and 7717b578).</summary>
 public class DG16FileTest
 {
-    /* Doc 9303 Part 10, Appendix A.6. */
+    /* Doc 9303-10 (8th ed.), Appendix A.6. */
     private const string Smith = "5F50083230303230313031" + "5F5110534D4954483C3C434841524C45533C52"
         + "5F520B3139353235353531323132" + "5F531D313233204D41504C452052443C414E59544F574E3C4D4E3C3535313030";
 

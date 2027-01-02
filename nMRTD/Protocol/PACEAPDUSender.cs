@@ -37,7 +37,8 @@ public class PACEAPDUSender : IApduLevelPaceCapable
     /// <summary>Shared secret type for PACE according to BSI TR-03110 v2.03 B.11.1.</summary>
     public const byte PukPaceKeyReference = 0x04;
 
-    /// <summary>The general Authenticate command is used to perform the PACE protocol. See Section 3.2.2 of SAC-TR 1.01.</summary>
+    /// <summary>The general Authenticate command is used to perform the PACE protocol. See
+    /// Doc 9303-11 (8th ed.), 4.4.4.2.</summary>
     private const byte InsPaceGeneralAuthenticate = 0x86;
 
     private readonly object _lock = new();
@@ -68,7 +69,7 @@ public class PACEAPDUSender : IApduLevelPaceCapable
     }
 
     /// <summary>
-    /// The MSE AT APDU for PACE, see ICAO TR-SAC-1.01, Section 3.2.1, BSI TR 03110 v2.03 B11.1. Note
+    /// The MSE AT APDU for PACE, see Doc 9303-11 (8th ed.), 4.4.4.1, BSI TR 03110 v2.03 B11.1. Note
     /// that (for now) caller is responsible for prefixing the byte[] params with specified tags.
     /// </summary>
     /// <param name="wrapper">secure messaging wrapper</param>

@@ -17,7 +17,7 @@ namespace nMRTD.Lds;
 
 /// <summary>
 /// Port of <c>org.jmrtd.lds.EFDIRFile</c> (JMRTD 0.8.11, 4255efdd and 7717b578): EF.DIR (<c>2F00</c>, in the master
-/// file), the applications on the chip (Doc 9303 Part 10, 3.11.2, and ISO/IEC 7816-4, 12.2.1). EF.DIR is required if an
+/// file), the applications on the chip (Doc 9303-10 (8th ed.), 3.11.2, and ISO/IEC 7816-4, 12.2.1). EF.DIR is required if an
 /// LDS2 application is present, and then EF.CardSecurity contains a secured copy of it, an <see cref="EFDIRInfo"/>.
 /// </summary>
 /// <remarks>

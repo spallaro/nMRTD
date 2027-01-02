@@ -45,7 +45,7 @@ public class DG1FileTest
         Assert.Equal(LOES_SAMPLE, file.GetMRZInfo().ToString().Replace("\n", "").Trim());
     }
 
-    /* Doc 9303 - Part 5. */
+    /* Doc 9303-5 (8th ed.). */
     [Fact]
     public void testTD1()
     {
@@ -59,7 +59,7 @@ public class DG1FileTest
         Assert.Equal(MRZInfo.DOC_TYPE_ID1, reencodedDG1File.GetMRZInfo().GetDocumentType());
     }
 
-    /* Doc 9303 - part 6. */
+    /* Doc 9303-6 (8th ed.). */
     [Fact]
     public void testTD2()
     {
@@ -72,7 +72,7 @@ public class DG1FileTest
         Assert.Equal(MRZInfo.DOC_TYPE_ID2, reencodedDG1File.GetMRZInfo().GetDocumentType());
     }
 
-    /* Doc 9303 - Part 4. */
+    /* Doc 9303-4 (8th ed.). */
     [Fact]
     public void testTD3()
     {

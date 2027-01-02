@@ -22,7 +22,8 @@ namespace nMRTD.Protocol;
 
 /// <summary>
 /// Port of <c>org.jmrtd.protocol.SecureMessagingWrapper</c>: the abstract secure messaging wrapper base
-/// class, implementing ICAO Doc 9303 / ICAO-TR-PKI Section E.3 command/response APDU protection.
+/// class, implementing the command/response APDU protection of Doc 9303-11 (8th ed.), 9.8 (formerly TR-PKI 1.1,
+/// Annex E.3).
 ///
 /// ADAPTATIONs from the Java original (see the porting conventions in DOCUMENTATION.md and <c>Util.cs</c>'s
 /// doc comment for the same general pattern):
@@ -142,7 +143,7 @@ public abstract class SecureMessagingWrapper : IApduWrapper
     /// <summary>
     /// Takes back the last wrapped command, which the ICC did not receive or did not count: a plain status word
     /// (such as <c>6700</c> from the reader) came back instead of a protected response, and the response was not
-    /// unwrapped. Decreases the send sequence counter by 1 (Doc 9303-11, 9.8.2). The wrapper keeps no other
+    /// unwrapped. Decreases the send sequence counter by 1 (Doc 9303-11 (8th ed.), 9.8.2). The wrapper keeps no other
     /// state between APDUs (the IV and MAC are computed from the send sequence counter for each APDU), so this
     /// restores the state from before <see cref="Wrap"/>. As in JMRTD 0.8.11 (commit ab463f56).
     /// </summary>
@@ -234,8 +235,8 @@ public abstract class SecureMessagingWrapper : IApduWrapper
      */
 
     /// <summary>
-    /// Performs the actual encoding of a command APDU. Based on Section E.3 of ICAO-TR-PKI, especially
-    /// the examples.
+    /// Performs the actual encoding of a command APDU. Based on Doc 9303-11 (8th ed.), 9.8.4, see
+    /// also the worked example in Appendix D.4 (formerly TR-PKI 1.1, Annex E.3).
     /// </summary>
     private CommandApdu WrapCommandAPDU(CommandApdu commandApdu)
     {
@@ -312,14 +313,15 @@ public abstract class SecureMessagingWrapper : IApduWrapper
         resultStream.Write(do8E);
         byte[] data2 = resultStream.ToArray();
 
-        // The Le of the protected command is 0x00, or 0x0000 if extended length is needed (Doc 9303-11, 9.8.4,
+        // The Le of the protected command is 0x00, or 0x0000 if extended length is needed (Doc 9303-11 (8th ed.), 9.8.4,
         // Figure 5). The actual Le is in DO'97'. The branch that used the maximum transceive length could not be
         // reached (JMRTD 0.8.11, 15420403).
         bool isExtended = le > 256 || data2.Length > 255;
         return new CommandApdu(maskedHeader[0], maskedHeader[1], maskedHeader[2], maskedHeader[3], data2, isExtended ? 65536 : 256);
     }
 
-    /// <summary>Unwraps a response APDU sent by the ICC. Based on Section E.3 of TR-PKI, especially the examples.</summary>
+    /// <summary>Unwraps a response APDU sent by the ICC. Based on Doc 9303-11 (8th ed.), 9.8.4, see also
+    /// the worked example in Appendix D.4 (formerly TR-PKI 1.1, Annex E.3).</summary>
     private ResponseApdu UnwrapResponseAPDU(ResponseApdu responseApdu)
     {
         byte[] rapdu = responseApdu.GetBytes();

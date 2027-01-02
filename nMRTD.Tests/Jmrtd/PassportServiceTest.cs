@@ -52,7 +52,7 @@ public class PassportServiceTest
         Assert.Null(GetAppletFileSystem(passportService).GetWrapper());
     }
 
-    /// <summary>After access control the commands in the master file need secure messaging too (Doc 9303 Part 11,
+    /// <summary>After access control the commands in the master file need secure messaging too (Doc 9303-11 (8th ed.),
     /// 9.8.3; JMRTD 0.8.11, 514a7df1).</summary>
     [Fact]
     public void settingTheWrapperSetsItForBothFileSystems()

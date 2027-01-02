@@ -57,7 +57,7 @@ public abstract class AbstractMRTDCardService : FileSystemCardService
     public abstract BACResult DoBAC(KeyParameter kEnc, KeyParameter kMac);
 
     /// <summary>
-    /// Performs the PACE 2.0 / SAC protocol. A secure messaging channel is set up as a result.
+    /// Performs the PACE 2.0 / SAC protocol, see Doc 9303-11 (8th ed.), 4.4. A secure messaging channel is set up as a result.
     /// </summary>
     /// <param name="keySpec">the MRZ</param>
     /// <param name="oid">as specified in the PACEInfo, indicates GM or IM or CAM, DH or ECDH, cipher, digest, length</param>
@@ -67,7 +67,7 @@ public abstract class AbstractMRTDCardService : FileSystemCardService
     [Obsolete("Use the overload with an additional parameter identifier.")]
     public PACEResult DoPace(IAccessKeySpec keySpec, string oid, object staticParameters) => DoPace(keySpec, oid, staticParameters, null);
 
-    /// <summary>Performs the PACE 2.0 / SAC protocol. A secure messaging channel is set up as a result.</summary>
+    /// <summary>Performs the PACE 2.0 / SAC protocol, see Doc 9303-11 (8th ed.), 4.4. A secure messaging channel is set up as a result.</summary>
     /// <param name="keySpec">the MRZ</param>
     /// <param name="oid">as specified in the PACEInfo, indicates GM or IM or CAM, DH or ECDH, cipher, digest, length</param>
     /// <param name="staticParameters">explicit static domain parameters (<see cref="Org.BouncyCastle.Crypto.Parameters.DHParameters"/> or <see cref="Org.BouncyCastle.Crypto.Parameters.ECDomainParameters"/>) for DH or ECDH</param>

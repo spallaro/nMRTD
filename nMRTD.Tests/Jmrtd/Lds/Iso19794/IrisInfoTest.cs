@@ -89,8 +89,8 @@ public class IrisInfoTest
     }
 
     /*
-      * Doc 9303 says:
-      * - Biometric type (Optional, but mandatory if subtype specified) // FIXME: is this true?
+      * Doc 9303-10 (8th ed.), 4.7.4.1, Table 54 says:
+      * - Biometric type (Optional)
       * - Biometric subtype (Optional for DG2, mandatory for DG3, DG4.)
       * - Creation date and time (Optional)
       * - Validity period (from through) (Optional)

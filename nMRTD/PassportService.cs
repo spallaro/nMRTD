@@ -66,21 +66,21 @@ public class PassportService : AbstractMRTDCardService
     public const short EF_CARD_ACCESS = 0x011C;
 
     /// <summary>
-    /// EF.CardSecurity, in the master file (Doc 9303 Part 10, 3.11.4). Read it with <see cref="ReadMasterFileBytes"/>
+    /// EF.CardSecurity, in the master file (Doc 9303-10 (8th ed.), 3.11.4). Read it with <see cref="ReadMasterFileBytes"/>
     /// after PACE and before selecting the eMRTD application: in the application, the same file identifier is
     /// <see cref="EF_SOD"/>, and <c>GetInputStream</c> would return that file instead.
     /// </summary>
     public const short EF_CARD_SECURITY = 0x011D;
 
     /// <summary>
-    /// EF.ATR/INFO, in the master file (Doc 9303 Part 10, 3.11.1). Read it with <see cref="ReadATRInfo"/>, or with
+    /// EF.ATR/INFO, in the master file (Doc 9303-10 (8th ed.), 3.11.1). Read it with <see cref="ReadATRInfo"/>, or with
     /// <see cref="GetInputStream(short, int)"/> before selecting the eMRTD application: the file has no outer tag, so
     /// the root file system reads it until the end of the file (JMRTD 0.8.11, 7a8e5dff and 514a7df1).
     /// </summary>
     public const short EF_ATR_INFO = Iso7816.EfAtrInfo;
 
     /// <summary>
-    /// EF.DIR, in the master file (Doc 9303 Part 10, 3.11.2). Read it with <see cref="ReadEFDIR"/>, or with
+    /// EF.DIR, in the master file (Doc 9303-10 (8th ed.), 3.11.2). Read it with <see cref="ReadEFDIR"/>, or with
     /// <see cref="GetInputStream(short, int)"/> before selecting the eMRTD application: the file has no outer tag, so the
     /// root file system reads it until the end of the file (JMRTD 0.8.11, 4255efdd).
     /// </summary>
@@ -513,7 +513,7 @@ public class PassportService : AbstractMRTDCardService
     /// <summary>
     /// Sets the secure messaging wrapper of this service and of both file systems. Commands for files in the master
     /// file, such as EF.CardAccess and EF.ATR/INFO, use secure messaging after access control too: a plain APDU would
-    /// abort it (Doc 9303-11, 9.8.3). Before, only the applet file system got the wrapper (JMRTD 0.8.11, 514a7df1).
+    /// abort it (Doc 9303-11 (8th ed.), 9.8.3). Before, only the applet file system got the wrapper (JMRTD 0.8.11, 514a7df1).
     /// </summary>
     private void SetWrapper(SecureMessagingWrapper? wrapper)
     {
@@ -523,7 +523,7 @@ public class PassportService : AbstractMRTDCardService
     }
 
     /// <summary>
-    /// Reads EF.ATR/INFO from the master file (Doc 9303 Part 10, 3.11.1: SELECT followed by READ BINARY until the end of
+    /// Reads EF.ATR/INFO from the master file (Doc 9303-10 (8th ed.), 3.11.1: SELECT followed by READ BINARY until the end of
     /// the file), with secure messaging if access control has already set it up. Call it before selecting the eMRTD
     /// application, typically before access control, as with EF.CardAccess (JMRTD 0.8.11, 7a8e5dff and 514a7df1).
     /// </summary>
@@ -553,7 +553,7 @@ public class PassportService : AbstractMRTDCardService
     }
 
     /// <summary>
-    /// Reads EF.DIR from the master file (Doc 9303 Part 10, 3.11.2: SELECT followed by READ BINARY), with secure
+    /// Reads EF.DIR from the master file (Doc 9303-10 (8th ed.), 3.11.2: SELECT followed by READ BINARY), with secure
     /// messaging if access control has already set it up. Call it before selecting the eMRTD application. EF.DIR is not
     /// signed; if EF.CardSecurity contains an <see cref="EFDIRInfo"/>, compare the file with
     /// <see cref="EFDIRInfo.GetEFDIRFile"/> (JMRTD 0.8.11, 4255efdd).
@@ -592,7 +592,7 @@ public class PassportService : AbstractMRTDCardService
     /// <remarks>
     /// Unlike <c>GetInputStream</c>, which reads from the eMRTD application once it is selected, this method only reads
     /// from the master file. That matters for EF.CardSecurity: in the eMRTD application, its file identifier
-    /// <c>011D</c> is EF.SOD. Read EF.CardSecurity after PACE (its read access condition, Doc 9303 Part 10, Table 34)
+    /// <c>011D</c> is EF.SOD. Read EF.CardSecurity after PACE (its read access condition, Doc 9303-10 (8th ed.), Table 34)
     /// and before selecting the eMRTD application.
     /// </remarks>
     /// <param name="fid">the file identifier, for instance <see cref="EF_CARD_ACCESS"/> or <see cref="EF_CARD_SECURITY"/></param>

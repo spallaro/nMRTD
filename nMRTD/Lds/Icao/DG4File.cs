@@ -20,7 +20,7 @@ namespace nMRTD.Lds.Icao;
 
 /// <summary>
 /// Port of <c>org.jmrtd.lds.icao.DG4File</c>: file structure for the EF.DG4 file, based on ISO/IEC 19794-6
-/// and ISO/IEC 39794-6.
+/// and ISO/IEC 39794-6, see Doc 9303-10 (8th ed.), 4.7.4.
 /// </summary>
 public class DG4File : CBEFFDataGroup
 {

@@ -603,7 +603,7 @@ public class MRZInfoTest
         Assert.Equal(mrzString, GetMRZString(mrzInfo));
     }
 
-    /// <summary>Check digit examples from ICAO Doc 9303 Part 3 (2021), Appendix A: example 1 (date 520727, check
+    /// <summary>Check digit examples from Doc 9303-3 (8th ed.), Appendix A: example 1 (date 520727, check
     /// digit 3), example 2 (document number AB2134 in a 9-character field, 5) and example 3 (TD3 composite check digit
     /// over positions 1-10, 14-20 and 22-43 of the lower line, 8). As in JMRTD 0.8.11 (e43fcf4d).</summary>
     [Fact]
@@ -614,7 +614,7 @@ public class MRZInfoTest
         Assert.Equal('8', MRZInfo.CheckDigit("HA672242<6" + "5802254" + "9601086<<<<<<<<<<<<<<0"));
     }
 
-    /// <summary>The check digits of the BAC worked example in ICAO Doc 9303 Part 11 (2021), Appendix D.2:
+    /// <summary>The check digits of the BAC worked example in Doc 9303-11 (8th ed.), Appendix D.2:
     /// MRZ_information "L898902C&lt;369080619406236".</summary>
     [Fact]
     public void testCheckDigitBACWorkedExample()
@@ -1347,7 +1347,7 @@ public class MRZInfoTest
     /*
       * Regression test for https://sourceforge.net/p/jmrtd/bugs/85/ :
       * '<' is only used in place of a calculated '0' personal number check digit when the personal
-      * number field itself is empty (ICAO Doc 9303 Part 4), not whenever the 7-3-1 weighted sum
+      * number field itself is empty (Doc 9303-4 (8th ed.), 4.2.2.2), not whenever the 7-3-1 weighted sum
       * happens to come out to 0. Personal number "123456782" below is deliberately chosen because
       * its 7-3-1 check digit is 0: padded to 14 chars with 5 fillers, weighted sum 140, 140 mod 10 == 0.
       */

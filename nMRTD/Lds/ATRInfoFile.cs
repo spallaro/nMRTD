@@ -18,7 +18,8 @@ namespace nMRTD.Lds;
 /// <summary>
 /// Port of <c>org.jmrtd.lds.ATRInfoFile</c> (JMRTD 0.8.11, 7a8e5dff): EF.ATR/INFO (<c>2F01</c>, in the master file),
 /// ISO/IEC 7816-4 interindustry data objects that complement the ATR or ATS, such as card capabilities (<c>47</c>) and
-/// extended length information (<c>7F66</c>). Doc 9303 Part 10, 3.11.1 and Part 11, 9.3.1.
+/// extended length information (<c>7F66</c>). Doc 9303-10 (8th ed.), 3.11.1 and Doc 9303-11 (8th ed.),
+/// 9.3.1.
 /// </summary>
 /// <remarks>
 /// Unlike the LDS files, the file has no outer tag: it is a sequence of data objects. Unknown data objects are kept,
