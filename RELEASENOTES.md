@@ -31,6 +31,11 @@ code it is based on.
 - **`PcscReaders.WaitForCard`, `WaitForCardMatching` and `WaitForRemoval` no longer ask the smart card service
   continuously while they wait.** The service took each request for a change and answered at once, instead of after
   half a second.
+- **CLI: a document taken away during Chip or Active Authentication ends with exit code `-30`**, a communication error,
+  and the new status `interrupted`. It was `-43` or `-50`, as if the chip could be a copy. What was read and checked
+  before stays in the result.
+- **`PassportService.DoAA` and `ActiveAuthentication.Perform`: a lost connection is recognized.** The exception did not
+  have its cause, so `IsConnectionLost` was false and the result was `Failed`, as if the chip had refused to sign.
 
 ## 0.14.0 (2026-12-29)
 

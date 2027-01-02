@@ -275,6 +275,7 @@ public sealed class ProtocolResult
 {
     /// <summary>"succeeded"; "failed" (the chip did not prove it holds the key: for Active Authentication a
     /// wrong signature, the sign of a copied chip); "error" (the protocol could not be completed);
+    /// "interrupted" (the card stopped answering, which says nothing about the chip);
     /// "not-available"; or, for Active Authentication, "unverifiable".</summary>
     public string Status { get; set; } = "not-available";
 

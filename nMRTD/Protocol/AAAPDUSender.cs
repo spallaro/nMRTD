@@ -70,6 +70,7 @@ public class AAAPDUSender : IApduLevelAACapable
             var commandApdu = new CommandApdu(Iso7816.ClaIso7816, Iso7816.InsInternalAuthenticate, 0x00, 0x00, rndIfd, le);
 
             ResponseApdu? responseApdu = null;
+            CardServiceException? transmitException = null;
             int sw = -1;
             try
             {
@@ -78,6 +79,7 @@ public class AAAPDUSender : IApduLevelAACapable
             }
             catch (CardServiceException cse)
             {
+                transmitException = cse;
                 // NOTE: Java logs this at INFO level; omitted per the non-essential-warning-omission
                 // precedent used elsewhere in this port (see Util.cs's doc comment).
                 sw = cse.Sw;
@@ -124,7 +126,10 @@ public class AAAPDUSender : IApduLevelAACapable
                 return responseApdu.Data;
             }
 
-            throw new CardServiceException("Internal Authenticate failed", sw);
+            // The cause, which Java drops, tells a lost connection from a refusal of the chip.
+            throw transmitException == null
+                ? new CardServiceException("Internal Authenticate failed", sw)
+                : new CardServiceException("Internal Authenticate failed", transmitException, sw);
         }
     }
 

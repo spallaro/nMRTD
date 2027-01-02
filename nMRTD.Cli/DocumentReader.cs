@@ -135,11 +135,16 @@ public sealed class DocumentReader
             }
         }
 
+        // The chip can prove that it holds the private key for the DG14 or DG15 public key; that only says something
+        // about the document if the key itself is the one the issuer signed in EF.SOD.
+        report.ChipAuthentication.KeyAuthenticated = IsAuthenticatedBySod(14);
+        report.ActiveAuthentication.KeyAuthenticated = IsAuthenticatedBySod(15);
+
         try
         {
             PerformChipAuthentication(passportService, dataGroupBytes.GetValueOrDefault(14));
         }
-        catch (Exception e) when (e is not CardServiceException)
+        catch (Exception e) when (e is not (CardServiceException or ReadFailure))
         {
             // A malformed DG14: report it and go on.
             report.ChipAuthentication.Status = "error";
@@ -151,14 +156,7 @@ public sealed class DocumentReader
         // Not after a failed Chip Authentication: the secure channel is then lost.
         if (report.ChipAuthentication.Status is "not-available" or "error")
         {
-            try
-            {
-                DescribeCom(ReadFileBytes(PassportService.EF_COM));
-            }
-            catch (CardServiceException e)
-            {
-                _out.WriteLine($"EF.COM could not be read ({Describe(e)}).");
-            }
+            ReadCom();
         }
 
         // Last: under secure messaging a chip ends the session on an error status, so a failing Active
@@ -167,17 +165,12 @@ public sealed class DocumentReader
         {
             PerformActiveAuthentication(dataGroupBytes.GetValueOrDefault(15), dataGroupBytes.GetValueOrDefault(14));
         }
-        catch (Exception e) when (e is not CardServiceException)
+        catch (Exception e) when (e is not (CardServiceException or ReadFailure))
         {
             report.ActiveAuthentication.Status = "error";
             report.ActiveAuthentication.Error = e.Message;
             _out.WriteLine($"Active Authentication could not be attempted: {e.Message}");
         }
-
-        // The chip proved it holds the private key for the DG14 or DG15 public key; that only says something
-        // about the document if the key itself is the one the issuer signed in EF.SOD.
-        report.ChipAuthentication.KeyAuthenticated = IsAuthenticatedBySod(14);
-        report.ActiveAuthentication.KeyAuthenticated = IsAuthenticatedBySod(15);
     }
 
     /// <summary>Whether the data group's hash matches EF.SOD and the EF.SOD signature is valid.</summary>
@@ -409,6 +402,17 @@ public sealed class DocumentReader
         passportService.IsConnectionLost(e)
             ? new ReadFailure(ExitCodes.CommunicationError, $"{protocol} was interrupted, the card does not answer: {Describe(e)}", e)
             : new ReadFailure(exitCode, message, e);
+
+    /// <summary>The failure of Chip or Active Authentication when the card does not answer any more: it says nothing about
+    /// the chip, so it is not a failed check.</summary>
+    private ReadFailure ProofInterrupted(string protocol, ProtocolResult result, Exception e)
+    {
+        result.Status = "interrupted";
+        result.Error = Describe(e);
+        string message = $"{protocol} was interrupted, the card does not answer: {result.Error}";
+        _out.WriteLine(message);
+        return new ReadFailure(ExitCodes.CommunicationError, message, e);
+    }
 
     /// <summary>Why PACE failed, from the step and the status word of the chip: a refused MSE:Set AT usually means
     /// that the document does not take this kind of access key (for instance a CAN), a refused or wrong token in the
@@ -807,18 +811,17 @@ public sealed class DocumentReader
             error = result.Error;
             if (result.Status == ChipProofStatus.Succeeded)
             {
-                byte[] comBytes = ReadFileBytes(PassportService.EF_COM);
                 report.ChipAuthentication.Status = "succeeded";
                 _out.WriteLine(
-                    $"Chip Authentication succeeded: EF.COM ({comBytes.Length} bytes) was read with the new "
+                    "Chip Authentication succeeded: the start of EF.COM was read with the new "
                     + "session keys, so the chip holds the private key for the DG14 public key.");
-                DescribeCom(comBytes);
+                ReadCom();
                 return;
             }
         }
-        catch (Exception e)
+        catch (Exception e) when (passportService.IsConnectionLost(e))
         {
-            error = e; // The connection was lost.
+            throw ProofInterrupted("Chip Authentication", report.ChipAuthentication, e);
         }
 
         report.ChipAuthentication.Status = "failed";
@@ -864,9 +867,9 @@ public sealed class DocumentReader
         {
             result = Verification.ActiveAuthentication.Perform(passportService, dg15, dg14);
         }
-        catch (Exception e)
+        catch (Exception e) when (passportService.IsConnectionLost(e))
         {
-            result = new ActiveAuthenticationResult(ChipProofStatus.Failed, Error: e); // The connection was lost.
+            throw ProofInterrupted("Active Authentication", report.ActiveAuthentication, e);
         }
         if (result.Error != null)
         {
@@ -894,6 +897,19 @@ public sealed class DocumentReader
                 report.ActiveAuthentication.Status = "unverifiable";
                 _out.WriteLine($"Active Authentication response received but cannot be verified: {result.Algorithm}.");
                 break;
+        }
+    }
+
+    /// <summary>Reads EF.COM for the LDS version. A failure is only logged: no check depends on it.</summary>
+    private void ReadCom()
+    {
+        try
+        {
+            DescribeCom(ReadFileBytes(PassportService.EF_COM));
+        }
+        catch (CardServiceException e)
+        {
+            _out.WriteLine($"EF.COM could not be read ({Describe(e)}).");
         }
     }
 

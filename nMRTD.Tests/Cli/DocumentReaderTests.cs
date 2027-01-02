@@ -467,11 +467,23 @@ public sealed class DocumentReaderTests
         public override void Open() => chip.Open();
         public override void Close() => chip.Close();
         public override byte[] GetAtr() => chip.GetAtr();
-        public override bool IsConnectionLost(Exception exception) => _silent;
+        private readonly CardServiceException _noAnswer = new("no answer from the card");
+
+        /// <summary>As with PC/SC, only from the cause of the exception: each layer has to keep it.</summary>
+        public override bool IsConnectionLost(Exception exception)
+        {
+            Exception? current = exception;
+            while (current != null && current != _noAnswer)
+            {
+                current = current.InnerException;
+            }
+            return current != null;
+        }
+
         public override ResponseApdu Transmit(CommandApdu commandApdu)
         {
             _silent |= isLast(commandApdu);
-            return _silent ? throw new CardServiceException("no answer from the card") : chip.Transmit(commandApdu);
+            return _silent ? throw _noAnswer : chip.Transmit(commandApdu);
         }
     }
 
@@ -527,6 +539,93 @@ public sealed class DocumentReaderTests
         Assert.StartsWith(protocol + " was interrupted", failure.Message);
         Assert.Contains("no answer from the card", failure.Message);
         Assert.DoesNotContain("access key", failure.Message);
+    }
+
+    /// <summary>It was a failed Chip Authentication (-43), as if the chip were a copy. The document is taken away at the
+    /// key agreement, or at the proof with the new session keys, which reads EF.COM.</summary>
+    [Theory]
+    [InlineData(0x86, -1)] // GENERAL AUTHENTICATE
+    [InlineData(0xB0, 0x9E)] // READ BINARY of EF.COM, by short file identifier
+    public void NoAnswerDuringChipAuthenticationIsACommunicationError(int instruction, int p1)
+    {
+        (Exception? error, ReadReport report, _) = RunUntilSilent(WithChipAuthentication().Build(),
+            apdu => apdu.Ins == instruction && (p1 < 0 || apdu.P1 == p1));
+
+        AssertInterrupted(error, report, report.ChipAuthentication, "Chip Authentication");
+    }
+
+    /// <summary>It was an Active Authentication that could not be completed (-50): the chip may be a copy.</summary>
+    [Fact]
+    public void NoAnswerDuringActiveAuthenticationIsACommunicationError()
+    {
+        SimulatedChip chip = new SimulatedDocument { ActiveAuthenticationKey = SimulatedDocument.RsaKey1024 }.Build();
+
+        (Exception? error, ReadReport report, _) = RunUntilSilent(chip, apdu => apdu.Ins == 0x88); // INTERNAL AUTHENTICATE
+
+        AssertInterrupted(error, report, report.ActiveAuthentication, "Active Authentication");
+    }
+
+    /// <summary>What was read and checked before stays in the result, and no check has failed.</summary>
+    private static void AssertInterrupted(Exception? error, ReadReport report, ProtocolResult result, string protocol)
+    {
+        var failure = Assert.IsType<ReadFailure>(error);
+        Assert.Equal(ExitCodes.CommunicationError, failure.ExitCode);
+        Assert.StartsWith(protocol + " was interrupted", failure.Message);
+        Assert.Contains("no answer from the card", failure.Message);
+        Assert.Equal("interrupted", result.Status);
+        Assert.Contains("no answer from the card", result.Error);
+        Assert.True(result.KeyAuthenticated);
+        Assert.Equal("valid", report.PassiveAuthentication.Signature);
+        Assert.Empty(report.FailedChecks());
+    }
+
+    /// <summary>A chip that answers, but not with the session keys of Chip Authentication, still fails it.</summary>
+    [Fact]
+    public void WrongAnswerAfterChipAuthenticationFailsIt()
+    {
+        SimulatedChip chip = WithChipAuthentication().Build();
+
+        (Exception? error, ReadReport report, _) = RunUntilSilent(chip, apdu =>
+            {
+                chip.CorruptNextResponseMac |= apdu.Ins == Iso7816.InsReadBinary && apdu.P1 == 0x9E;
+                return false;
+            });
+
+        Assert.Null(error);
+        Assert.Equal("failed", report.ChipAuthentication.Status);
+        Assert.Equal(ExitCodes.ChipAuthenticationFailed, report.ExitCode());
+    }
+
+    /// <summary>After the proof EF.COM only gives the LDS version: the chip has already passed.</summary>
+    [Fact]
+    public void NoAnswerAfterTheProofKeepsChipAuthentication()
+    {
+        SimulatedChip chip = WithChipAuthentication().Build();
+        // Longer than a block: the rest of it is still to be read after the proof.
+        chip.ApplicationFiles[PassportService.EF_COM] = [0x60, 0x82, 0x04, 0x00, .. new byte[1024]];
+        bool isComRead = false;
+        bool isProved = false;
+
+        (Exception? error, ReadReport report, string log) = RunUntilSilent(chip, apdu =>
+            {
+                // EF.COM is read by short file identifier, and then, for the proof, at offset 0.
+                bool isLast = isProved;
+                isProved |= isComRead && apdu.Ins == Iso7816.InsReadBinary && apdu.P1 == 0;
+                isComRead |= apdu.Ins == Iso7816.InsReadBinary && apdu.P1 == 0x9E;
+                return isLast;
+            });
+
+        Assert.Null(error);
+        Assert.Equal("succeeded", report.ChipAuthentication.Status);
+        Assert.Contains("EF.COM could not be read", log);
+        Assert.Equal(ExitCodes.Success, report.ExitCode());
+    }
+
+    private static SimulatedDocument WithChipAuthentication()
+    {
+        var document = new SimulatedDocument();
+        document.ChipAuthenticationKeys.Add(new SimulatedChip.CaKey(SecurityInfo.ID_CA_ECDH_AES_CBC_CMAC_128, SimulatedDocument.GenerateEc(13), 1));
+        return document;
     }
 
     /// <summary>EF.COM only gives the LDS version: the checks already made stay in the result.</summary>

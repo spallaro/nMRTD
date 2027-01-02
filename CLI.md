@@ -234,7 +234,8 @@ When DG14 has a `ChipAuthenticationPublicKeyInfo`, the tool performs **Chip Auth
 TR-03110, ICAO Doc 9303-11) with the first public key and the `ChipAuthenticationInfo` with the same
 key id. It then reads EF.COM, which was not read before, with the new session keys: the read succeeds
 only if the chip holds the private key matching the DG14 public key. DH and ECDH keys, 3DES and AES
-are supported.
+are supported. If the card stops answering or is removed meanwhile, nothing is known about the chip: the exit code
+is `-30`, not `-43`, and the `status` is `interrupted`. The same applies to Active Authentication.
 
 ### 6. Active Authentication
 
@@ -305,7 +306,7 @@ original. See `chipAuthentication`, `activeAuthentication` and `paceChipAuthenti
 | `-20` | PACE is not available: `--pace` or a CAN on a document without PACE. |
 | `-21` | PACE failed (wrong access key, the chip rejected it, or explicit domain parameters that are not accepted). |
 | `-22` | BAC failed (wrong access key, or the chip rejected it). |
-| `-30` | Card communication error, also during PACE or BAC (card removed, no answer, chip error). |
+| `-30` | Card communication error, also during PACE, BAC, Chip or Active Authentication (card removed, no answer, chip error). |
 | `-31` | Unexpected error (for example a malformed file). |
 | `-40` | A data group hash does not match EF.SOD. |
 | `-41` | The EF.SOD signature is invalid. |
@@ -573,8 +574,8 @@ out:
 | `paceChipAuthentication.keyAuthenticated` | Whether the key is covered by a valid EF.CardSecurity signature |
 | `paceChipAuthentication.signature`, `.signer`, `.csca`, `.cscaSubject`, `.cscaDetail`, `.revocation`, `.revocationDetail` | As in `passiveAuthentication`, for EF.CardSecurity |
 | `paceChipAuthentication.countryCheck` | Whether the CSCAs of EF.CardSecurity and EF.SOD are of the same country: `"match"`, `"mismatch"`, `"not-verifiable"`, `"not-checked"` (one of the two is not trusted) |
-| `chipAuthentication.status` | `"succeeded"`, `"failed"`, `"error"` (malformed DG14), `"not-available"` |
-| `activeAuthentication.status` | `"succeeded"`, `"failed"` (wrong signature), `"error"` (no usable answer), `"unverifiable"`, `"not-available"` |
+| `chipAuthentication.status` | `"succeeded"`, `"failed"`, `"error"` (malformed DG14), `"interrupted"` (the card stopped answering, exit code `-30`), `"not-available"` |
+| `activeAuthentication.status` | `"succeeded"`, `"failed"` (wrong signature), `"error"` (no usable answer), `"interrupted"` (the card stopped answering, exit code `-30`), `"unverifiable"`, `"not-available"` |
 | `*.keyAuthenticated` | Whether the DG14 or DG15 key is covered by a valid EF.SOD signature |
 | `*.protocol` | The protocol object identifier (Chip Authentication) or the signature scheme (Active Authentication) |
 | `chipAuthentication.protocolName` | The Chip Authentication protocol name, for example `id-CA-DH-3DES-CBC-CBC` |
