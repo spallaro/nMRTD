@@ -93,12 +93,12 @@ internal static class ISO39794EncodingProfileExtensions
             throw new ArgumentException("ICAO ISO/IEC 39794-5 profile requires 2D image information");
         }
 
-        FaceImageInformation2DBlock.ImageDataFormatCode format = information.GetImageDataFormatCode();
+        FaceImageInformation2DBlock.ImageDataFormatCode? format = information.GetImageDataFormatCode();
         if (format != FaceImageInformation2DBlock.ImageDataFormatCode.Jpeg
             && format != FaceImageInformation2DBlock.ImageDataFormatCode.Jpeg2000Lossy
             && format != FaceImageInformation2DBlock.ImageDataFormatCode.Jpeg2000Lossless)
         {
-            throw new ArgumentException($"Image format is not permitted by the ICAO ISO/IEC 39794-5 profile: {format}");
+            throw new ArgumentException($"Image format is not permitted by the ICAO ISO/IEC 39794-5 profile: {format?.ToString() ?? "unknown"}");
         }
 
         FaceImageInformation2DBlock.FaceImageKind2DCode? kind = information.GetFaceImageKind2DCode();

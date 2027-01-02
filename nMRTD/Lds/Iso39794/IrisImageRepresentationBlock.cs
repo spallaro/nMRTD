@@ -198,6 +198,10 @@ public class IrisImageRepresentationBlock : Block, ImageInfo
 
     private readonly ImageDataFormatCode? _imageDataFormatCode;
 
+    /// <summary>The decoded image data format code if it is not in <see cref="ImageDataFormatCode"/>, or
+    /// <see langword="null"/>.</summary>
+    private readonly int? _unknownImageDataFormatCode;
+
     private readonly HorizontalOrientationCode? _horizontalOrientationCode;
 
     private readonly VerticalOrientationCode? _verticalOrientationCode;
@@ -236,7 +240,8 @@ public class IrisImageRepresentationBlock : Block, ImageInfo
     /// unrecognized) throws via <c>int</c> auto-unboxing. This port's encoder (<see cref="GetAsn1Object()"/>)
     /// reproduces the resulting "NPE on re-encoding a value carrying an unrecognized code" behavior via an
     /// explicit <c>!.Value</c> non-null assertion (<see cref="InvalidOperationException"/> instead of Java's
-    /// NPE) rather than silently tolerating it.
+    /// NPE) rather than silently tolerating it. The image data format is the exception: its unrecognized code is
+    /// kept and encoded again.
     /// </summary>
     public IrisImageRepresentationBlock(Asn1Encodable? asn1Encodable)
     {
@@ -249,7 +254,10 @@ public class IrisImageRepresentationBlock : Block, ImageInfo
         _eyeLabelCode = FromCode<EyeLabelCode>(ASN1Util.DecodeInt(taggedObjects[0]));
         _irisImageKind = FromCode<IrisImageKindCode>(ISO39794Util.DecodeCodeFromChoiceExtensionBlockFallback(taggedObjects[1])!.Value);
         _bitDepth = ASN1Util.DecodeInt(taggedObjects[2]);
-        _imageDataFormatCode = FromCode<ImageDataFormatCode>(ISO39794Util.DecodeCodeFromChoiceExtensionBlockFallback(taggedObjects[3])!.Value);
+        int imageDataFormatCode = ISO39794Util.DecodeCodeFromChoiceExtensionBlockFallback(taggedObjects[3])!.Value;
+        _imageDataFormatCode = FromCode<ImageDataFormatCode>(imageDataFormatCode);
+        /* An unknown format code is kept, so that the block can be encoded again. */
+        _unknownImageDataFormatCode = _imageDataFormatCode == null ? imageDataFormatCode : null;
         _horizontalOrientationCode = FromCode<HorizontalOrientationCode>(ASN1Util.DecodeInt(taggedObjects[4]));
         _verticalOrientationCode = FromCode<VerticalOrientationCode>(ASN1Util.DecodeInt(taggedObjects[5]));
         _compressionHistoryCode = FromCode<CompressionHistoryCode>(ASN1Util.DecodeInt(taggedObjects[6]));
@@ -287,6 +295,7 @@ public class IrisImageRepresentationBlock : Block, ImageInfo
 
     public int GetBitDepth() => _bitDepth;
 
+    /// <summary>Returns the image data format, or <see langword="null"/> if the decoded format code is unknown.</summary>
     public ImageDataFormatCode? GetImageDataFormat() => _imageDataFormatCode;
 
     public HorizontalOrientationCode? GetHorizontalOrientationCode() => _horizontalOrientationCode;
@@ -333,6 +342,7 @@ public class IrisImageRepresentationBlock : Block, ImageInfo
             _range?.GetHashCode() ?? 0,
             _rangingErrorCode?.GetHashCode() ?? 0,
             _rollAngleBlock?.GetHashCode() ?? 0,
+            _unknownImageDataFormatCode?.GetHashCode() ?? 0,
             _verticalOrientationCode?.GetHashCode() ?? 0);
         return result;
     }
@@ -357,6 +367,7 @@ public class IrisImageRepresentationBlock : Block, ImageInfo
             && _horizontalOrientationCode == otherBlock._horizontalOrientationCode
             && ByteArraysEqual(_imageData, otherBlock._imageData)
             && _imageDataFormatCode == otherBlock._imageDataFormatCode
+            && _unknownImageDataFormatCode == otherBlock._unknownImageDataFormatCode
             && _irisImageKind == otherBlock._irisImageKind
             && Equals(_localisationBlock, otherBlock._localisationBlock)
             && Equals(_padDataBlock, otherBlock._padDataBlock)
@@ -372,7 +383,7 @@ public class IrisImageRepresentationBlock : Block, ImageInfo
         + $"eyeLabelCode: {ToStringOrNull(_eyeLabelCode)}"
         + $", irisImageKind: {ToStringOrNull(_irisImageKind)}"
         + $", bitDepth: {_bitDepth}"
-        + $", imageDataFormat: {ToStringOrNull(_imageDataFormatCode)}"
+        + $", imageDataFormat: {(_unknownImageDataFormatCode == null ? ToStringOrNull(_imageDataFormatCode) : $"unknown code {_unknownImageDataFormatCode}")}"
         + $", horizontalOrientationCode: {ToStringOrNull(_horizontalOrientationCode)}"
         + $", verticalOrientationCode: {ToStringOrNull(_verticalOrientationCode)}"
         + $", compressionHistoryCode: {ToStringOrNull(_compressionHistoryCode)}"
@@ -409,7 +420,7 @@ public class IrisImageRepresentationBlock : Block, ImageInfo
             [0] = ASN1Util.EncodeInt((int)_eyeLabelCode!.Value),
             [1] = ISO39794Util.EncodeCodeAsChoiceExtensionBlockFallback((int)_irisImageKind!.Value),
             [2] = ASN1Util.EncodeInt(_bitDepth),
-            [3] = ISO39794Util.EncodeCodeAsChoiceExtensionBlockFallback((int)_imageDataFormatCode!.Value),
+            [3] = ISO39794Util.EncodeCodeAsChoiceExtensionBlockFallback(_unknownImageDataFormatCode ?? (int)_imageDataFormatCode!.Value),
             [4] = ASN1Util.EncodeInt((int)_horizontalOrientationCode!.Value),
             [5] = ASN1Util.EncodeInt((int)_verticalOrientationCode!.Value),
             [6] = ASN1Util.EncodeInt((int)_compressionHistoryCode!.Value),

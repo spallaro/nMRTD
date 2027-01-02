@@ -114,6 +114,10 @@ public class FingerImageRepresentationBlock : Block, ImageInfo
 
     private readonly ImageDataFormatCode? _imageDataFormat;
 
+    /// <summary>The decoded image data format code if it is not in <see cref="ImageDataFormatCode"/>, or
+    /// <see langword="null"/>.</summary>
+    private readonly int? _unknownImageDataFormatCode;
+
     private readonly DateTimeBlock? _captureDateTimeBlock;
 
     private readonly FingerImageCaptureDeviceBlock? _captureDeviceBlock;
@@ -181,7 +185,10 @@ public class FingerImageRepresentationBlock : Block, ImageInfo
         Dictionary<int, Asn1Encodable> taggedObjects = ASN1Util.DecodeTaggedObjects(asn1Encodable);
         _position = FingerImagePositionCodeExtensions.FromCode(ISO39794Util.DecodeCodeFromChoiceExtensionBlockFallback(taggedObjects[0])!.Value);
         _impression = FromCode(ISO39794Util.DecodeCodeFromChoiceExtensionBlockFallback(taggedObjects[1])!.Value);
-        _imageDataFormat = FromImageDataFormatCode(ISO39794Util.DecodeCodeFromChoiceExtensionBlockFallback(taggedObjects[2])!.Value);
+        int imageDataFormatCode = ISO39794Util.DecodeCodeFromChoiceExtensionBlockFallback(taggedObjects[2])!.Value;
+        _imageDataFormat = FromImageDataFormatCode(imageDataFormatCode);
+        /* An unknown format code is kept, so that the block can be encoded again. */
+        _unknownImageDataFormatCode = _imageDataFormat == null ? imageDataFormatCode : null;
         _imageData = Asn1OctetString.GetInstance(taggedObjects[3]).GetOctets();
         if (taggedObjects.TryGetValue(4, out Asn1Encodable? captureDateTimeObject))
         {
@@ -245,6 +252,7 @@ public class FingerImageRepresentationBlock : Block, ImageInfo
 
     public DateTimeBlock? GetCaptureDateTimeBlock() => _captureDateTimeBlock;
 
+    /// <summary>Returns the image data format, or <see langword="null"/> if the decoded format code is unknown.</summary>
     public ImageDataFormatCode? GetImageDataFormat() => _imageDataFormat;
 
     public List<QualityBlock>? GetQualityBlocks() => _qualityBlocks;
@@ -296,6 +304,7 @@ public class FingerImageRepresentationBlock : Block, ImageInfo
             JavaListHashCode(_qualityBlocks),
             JavaListHashCode(_segmentationBlocks),
             _spatialSamplingRateBlock?.GetHashCode() ?? 0,
+            _unknownImageDataFormatCode?.GetHashCode() ?? 0,
             JavaListHashCode(_vendorSpecificDataBlocks));
         return result;
     }
@@ -319,6 +328,7 @@ public class FingerImageRepresentationBlock : Block, ImageInfo
             && _fingerRotation == otherBlock._fingerRotation
             && _imageData.SequenceEqual(otherBlock._imageData)
             && _imageDataFormat == otherBlock._imageDataFormat
+            && _unknownImageDataFormatCode == otherBlock._unknownImageDataFormatCode
             && _impression == otherBlock._impression
             && _isImageHasBeenLossilyCompressed == otherBlock._isImageHasBeenLossilyCompressed
             && _isImageRotatedToVertical == otherBlock._isImageRotatedToVertical
@@ -335,7 +345,7 @@ public class FingerImageRepresentationBlock : Block, ImageInfo
         "FingerImageRepresentationBlock ["
         + $"position: {ToStringOrNull(_position)}"
         + $", impression: {ToStringOrNull(_impression)}"
-        + $", imageDataFormat: {ToStringOrNull(_imageDataFormat)}"
+        + $", imageDataFormat: {(_unknownImageDataFormatCode == null ? ToStringOrNull(_imageDataFormat) : $"unknown code {_unknownImageDataFormatCode}")}"
         + $", captureDateTimeBlock: {_captureDateTimeBlock}"
         + $", captureDeviceBlock: {_captureDeviceBlock}"
         + $", qualityBlocks: {JavaListToString(_qualityBlocks)}"
@@ -381,7 +391,7 @@ public class FingerImageRepresentationBlock : Block, ImageInfo
         {
             [0] = ISO39794Util.EncodeCodeAsChoiceExtensionBlockFallback((int)_position!.Value),
             [1] = ISO39794Util.EncodeCodeAsChoiceExtensionBlockFallback((int)_impression!.Value),
-            [2] = ISO39794Util.EncodeCodeAsChoiceExtensionBlockFallback((int)_imageDataFormat!.Value),
+            [2] = ISO39794Util.EncodeCodeAsChoiceExtensionBlockFallback(_unknownImageDataFormatCode ?? (int)_imageDataFormat!.Value),
             [3] = new DerOctetString(_imageData),
         };
         if (_captureDateTimeBlock != null)

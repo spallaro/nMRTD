@@ -282,6 +282,11 @@ public class FaceImageInformation2DBlock : Block
 
     private readonly ImageSizeBlock? _imageSizeBlock;
     private readonly ImageDataFormatCode? _imageDataFormatCode;
+
+    /// <summary>The decoded image data format code if it is not in <see cref="ImageDataFormatCode"/>, or
+    /// <see langword="null"/>.</summary>
+    private readonly int? _unknownImageDataFormatCode;
+
     private readonly FaceImageKind2DCode? _faceImageKind2DCode;
     private readonly FaceImagePostAcquisitionProcessingBlock? _postAcquisitionProcessingBlock;
     private readonly LossyTransformationAttemptsCode? _lossyTransformationAttemptsCode;
@@ -330,7 +335,10 @@ public class FaceImageInformation2DBlock : Block
         Dictionary<int, Asn1Encodable> taggedObjects = ASN1Util.DecodeTaggedObjects(asn1Encodable);
         if (taggedObjects.TryGetValue(0, out Asn1Encodable? imageDataFormatObject))
         {
-            _imageDataFormatCode = FromCode<ImageDataFormatCode>(ISO39794Util.DecodeCodeFromChoiceExtensionBlockFallback(imageDataFormatObject)!.Value);
+            int code = ISO39794Util.DecodeCodeFromChoiceExtensionBlockFallback(imageDataFormatObject)!.Value;
+            _imageDataFormatCode = FromCode<ImageDataFormatCode>(code);
+            /* An unknown format code is kept, so that the block can be encoded again. */
+            _unknownImageDataFormatCode = _imageDataFormatCode == null ? code : null;
         }
         if (taggedObjects.TryGetValue(1, out Asn1Encodable? faceImageKind2DObject))
         {
@@ -375,18 +383,9 @@ public class FaceImageInformation2DBlock : Block
     }
 
     /// <summary>Returns the image data format. One of <see cref="ImageDataFormatCode.Jpeg"/>,
-    /// <see cref="ImageDataFormatCode.Jpeg2000Lossy"/>, or <see cref="ImageDataFormatCode.Jpeg2000Lossless"/>.
-    ///
-    /// ADAPTATION: Java's version returns the (reference-typed, so nullable at runtime) enum directly;
-    /// ported as a non-nullable <see cref="ImageDataFormatCode"/> return specifically because
-    /// <see cref="ISO39794EncodingProfileExtensions.Validate"/> (the already-committed contract in
-    /// <c>ISO39794EncodingProfile.cs</c>) assigns this call's result to a non-nullable local, requiring a
-    /// non-nullable return shape here. A block decoded without tag 0 therefore throws
-    /// <see cref="InvalidOperationException"/> from this accessor (via <c>!.Value</c>) rather than silently
-    /// yielding a Java-style <see langword="null"/> -- consistent with this port's established convention for
-    /// every other "mandatory-but-guarded-on-decode" field (see <c>PADDataBlock.cs</c>'s doc comment).
-    /// </summary>
-    public ImageDataFormatCode GetImageDataFormatCode() => _imageDataFormatCode!.Value;
+    /// <see cref="ImageDataFormatCode.Jpeg2000Lossy"/>, or <see cref="ImageDataFormatCode.Jpeg2000Lossless"/>; or
+    /// <see langword="null"/> if the decoded format code is unknown, or if there is none.</summary>
+    public ImageDataFormatCode? GetImageDataFormatCode() => _imageDataFormatCode;
 
     public FaceImageKind2DCode? GetFaceImageKind2DCode() => _faceImageKind2DCode;
 
@@ -412,7 +411,8 @@ public class FaceImageInformation2DBlock : Block
         HashCode.Combine(
             HashCode.Combine(_cameraToSubjectDistance, _faceImageKind2DCode, _imageColourSpaceCode, _imageDataFormatCode,
                 _imageFaceMeasurementsBlock, _imageSizeBlock, _lensFocalLength, _lossyTransformationAttemptsCode),
-            _postAcquisitionProcessingBlock, _referenceColourMappingBlock, _sensorDiagonal);
+            _postAcquisitionProcessingBlock, _referenceColourMappingBlock, _sensorDiagonal,
+            _unknownImageDataFormatCode);
 
     public override bool Equals(object? other)
     {
@@ -430,6 +430,7 @@ public class FaceImageInformation2DBlock : Block
             && _faceImageKind2DCode == otherBlock._faceImageKind2DCode
             && _imageColourSpaceCode == otherBlock._imageColourSpaceCode
             && _imageDataFormatCode == otherBlock._imageDataFormatCode
+            && _unknownImageDataFormatCode == otherBlock._unknownImageDataFormatCode
             && Equals(_imageFaceMeasurementsBlock, otherBlock._imageFaceMeasurementsBlock)
             && Equals(_imageSizeBlock, otherBlock._imageSizeBlock)
             && _lensFocalLength == otherBlock._lensFocalLength
@@ -442,7 +443,7 @@ public class FaceImageInformation2DBlock : Block
     public override string ToString() =>
         "FaceImageInformation2DBlock ["
         + $"imageSizeBlock: {_imageSizeBlock}"
-        + $", imageDataFormatCode: {_imageDataFormatCode}"
+        + $", imageDataFormatCode: {(_unknownImageDataFormatCode == null ? _imageDataFormatCode : $"unknown code {_unknownImageDataFormatCode}")}"
         + $", faceImageKind2DCode: {_faceImageKind2DCode}"
         + $", postAcquisitionProcessingBlock: {_postAcquisitionProcessingBlock}"
         + $", lossyTransformationAttemptsCode: {_lossyTransformationAttemptsCode}"
@@ -462,7 +463,7 @@ public class FaceImageInformation2DBlock : Block
     {
         var taggedObjects = new Dictionary<int, Asn1Encodable>
         {
-            [0] = ISO39794Util.EncodeCodeAsChoiceExtensionBlockFallback((int)_imageDataFormatCode!.Value),
+            [0] = ISO39794Util.EncodeCodeAsChoiceExtensionBlockFallback(_unknownImageDataFormatCode ?? (int)_imageDataFormatCode!.Value),
         };
         if (_faceImageKind2DCode != null)
         {
